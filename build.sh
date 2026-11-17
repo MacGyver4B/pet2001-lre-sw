@@ -1,0 +1,10 @@
+#!/bin/sh
+# Rebuild dist/lre-card.bin (needs acme and python3 with py65)
+set -e
+ROOT=$(cd "$(dirname "$0")" && pwd)
+cd "$ROOT/driver" && acme build_lre.asm
+cd "$ROOT/basic"  && acme -l lre_a000.lbl lre_a000.asm
+cd "$ROOT/ext2"   && acme -l ext2.lbl ext2.asm && python3 b2ext.py lre-a000-b2.bin
+cd "$ROOT/attr"   && for s in 0 1; do acme -DSET=$s -o attr$s.bin -l attr$s.lbl attr.asm; acme -DSET=$s -o rpt$s.bin -l rpt$s.lbl rpt.asm; done
+cd "$ROOT/rom"    && acme boot.asm && python3 build_card.py "$ROOT/dist/lre-card.bin"
+python3 -c "import zlib,sys;print('lre-card.bin CRC32 %08X'%zlib.crc32(open(sys.argv[1],'rb').read()))" "$ROOT/dist/lre-card.bin"

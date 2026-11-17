@@ -1,0 +1,73 @@
+Name       PET2001LRE_CPU;
+PartNo     00;
+Date       17.11.2026;
+Revision   04;
+Designer   Stefan;
+Company    Natas;
+Assembly   PET 2001 LRE CPU socket card;
+Location   CPU card GAL;
+Device     g22v10;
+
+/* ---------------------------------------------------------------------
+   CPU socket card: replaces 74LS138 (U3), drives BA10-BA12 to JCPU,
+   overlays the 27512 (two 32K ROM sets) at $A000-$FFFF except $E800-$E8FF,
+   hides the I/O mirrors at $E900-$EFFF ($E9xx -> $A9xx on the board),
+   set select register: write $FFxx, D0 = set, cleared by /RES.
+   32K SRAM (U12) at $0000-$7FFF on the card, mainboard RAM not used.
+   JCPU (2x5): 1 GND, 2 CPU_phi1, 3 GND, 4 BA12, 5 /SEL8, 6 BA11,
+               7 /SEL9, 8 BA10, 9 key, 10 /RES
+   --------------------------------------------------------------------- */
+
+/* inputs */
+PIN 1  = PHI2;       /* CPU phi2 (U1 pin 39). phi1 (U1 pin 3) is not     */
+                     /* used here: R6 47R -> JCPU pin 2 only, not to the */
+                     /* mainboard (HF3 pin 3 open)                       */
+PIN 2  = RW;
+PIN 3  = A8;
+PIN 4  = A9;
+PIN 5  = A10;
+PIN 6  = A11;
+PIN 7  = A12;
+PIN 8  = A13;
+PIN 9  = A14;
+PIN 10 = A15;
+PIN 11 = D0;         /* CPU side (B side of the data '245)               */
+PIN 13 = !RES;
+
+/* outputs */
+PIN 14 = !RAM_WE;    /* 62256 /WE (U12), /OE = A15, /CE = GND             */
+PIN 15 = !ROM_OE;    /* 27512 /OE (and /CE)                              */
+PIN 16 = A14_MB;     /* A14 to the mainboard (HF3)                       */
+PIN 17 = !DBUF_OE;   /* data '245 /OE, high = card ROM/RAM, board isolated */
+PIN 18 = BA12;       /* JCPU                                             */
+PIN 19 = BA11;
+PIN 20 = BA10;
+PIN 21 = SET;        /* 27512 A15                                        */
+PIN 22 = !SEL8;      /* JCPU                                             */
+PIN 23 = !SEL9;
+
+/* address areas */
+IO    = A15 & A14 & A13 & !A12 & A11 & !A10 & !A9 & !A8;     /* $E800-$E8FF */
+CARD  = A15 & (A14 # A13) & !IO;                             /* $A000-$FFFF */
+EXT   = A15 & A14 & A13 & !A12 & A11 & (A10 # A9 # A8);      /* $E900-$EFFF */
+SETWR = A15 & A14 & A13 & A12 & A11 & A10 & A9 & A8 & !RW & PHI2;   /* $FFxx */
+
+/* outputs */
+SEL8     = A15 & !A14 & !A13 & !A12;
+SEL9     = A15 & !A14 & !A13 &  A12;
+BA10     = A10;
+BA11     = A11;
+BA12     = A12;
+A14_MB   = A14 & !EXT;
+DBUF_OE  = A15 & !CARD;          /* board only for $8000-$9FFF and $E8xx */
+/* ROM_OE = RW & CARD, written out minimized for pin 15 (10 PT):
+   $A000-$BFFF, $C000-$DFFF, $E000-$FFFF except $E800-$E8FF        */
+ROM_OE   = RW & A15 & !A14 &  A13
+         # RW & A15 &  A14 & !A13
+         # RW & A15 &  A14 &  A12
+         # RW & A15 &  A14 & !A11
+         # RW & A15 &  A14 &  A10
+         # RW & A15 &  A14 &  A9
+         # RW & A15 &  A14 &  A8;
+SET      = !RES & (SETWR & D0 # !SETWR & SET # D0 & SET);
+RAM_WE   = !A15 & !RW & PHI2;

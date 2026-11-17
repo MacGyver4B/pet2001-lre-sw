@@ -1,0 +1,646 @@
+E000  A9 7F     LDA #$7f         
+E002  8D 4E E8  STA $e84e        AE84E
+E005  A2 6D     LDX #$6d         
+E007  A9 00     LDA #$00         
+E009  95 8D     STA $8d,X        TIMER
+E00B  CA        DEX              
+E00C  10 FB     BPL $e009        
+E00E  A9 55     LDA #$55         
+E010  85 90     STA $90          IRQVEC
+E012  A9 E4     LDA #$e4         
+E014  85 91     STA $91          
+E016  A9 03     LDA #$03         
+E018  85 B0     STA $b0          OUTDVC
+E01A  A9 0F     LDA #$0f         
+E01C  8D 10 E8  STA $e810        AE810
+E01F  0A        ASL A            
+E020  8D 40 E8  STA $e840        AE840
+E023  8D 42 E8  STA $e842        AE842
+E026  8E 22 E8  STX $e822        AE822
+E029  8E 45 E8  STX $e845        AE845
+E02C  A9 3D     LDA #$3d         
+E02E  8D 13 E8  STA $e813        AE813
+E031  2C 12 E8  BIT $e812        AE812
+E034  A9 3C     LDA #$3c         
+E036  8D 21 E8  STA $e821        AE821
+E039  8D 23 E8  STA $e823        AE823
+E03C  8D 11 E8  STA $e811        AE811
+E03F  8E 22 E8  STX $e822        AE822
+E042  A9 0C     LDA #$0c         
+E044  8D 4C E8  STA $e84c        AE84C
+E047  85 A8     STA $a8          BLKCLK
+E049  85 A7     STA $a7          CBLINK
+E04B  A0 83     LDY #$83         
+E04D  A2 18     LDX #$18         
+E04F  94 E0     STY $e0,X        A0229
+E051  E0 14     CPX #$14         
+E053  F0 08     BEQ $e05d        
+E055  E0 0D     CPX #$0d         
+E057  F0 04     BEQ $e05d        
+E059  E0 07     CPX #$07         
+E05B  D0 01     BNE $e05e        
+E05D  88        DEY              
+E05E  CA        DEX              
+E05F  10 EE     BPL $e04f        
+E061  84 C5     STY $c5          
+E063  E8        INX              
+E064  86 9F     STX $9f          SREVFL
+E066  86 C4     STX $c4          SCRPTR
+E068  A9 20     LDA #$20         
+E06A  9D 00 80  STA $8000,X      
+E06D  9D 00 81  STA $8100,X      
+E070  9D 00 82  STA $8200,X      
+E073  9D 00 83  STA $8300,X      
+E076  CA        DEX              
+E077  D0 F1     BNE $e06a        
+E079  A0 00     LDY #$00         
+E07B  84 C6     STY $c6          SCRNDX
+E07D  84 D8     STY $d8          SLINNO
+E07F  A6 D8     LDX $d8          SLINNO
+E081  B5 E0     LDA $e0,X        A0229
+E083  09 80     ORA #$80         
+E085  85 C5     STA $c5          
+E087  BD 5B E6  LDA $e65b,X      
+E08A  85 C4     STA $c4          SCRPTR
+E08C  A9 27     LDA #$27         
+E08E  85 D5     STA $d5          SWRPFL
+E090  E0 18     CPX #$18         
+E092  F0 08     BEQ $e09c        
+E094  B5 E1     LDA $e1,X        BOTWIN
+E096  30 04     BMI $e09c        
+E098  A9 4F     LDA #$4f         
+E09A  85 D5     STA $d5          SWRPFL
+E09C  A5 C6     LDA $c6          SCRNDX
+E09E  C9 28     CMP #$28         
+E0A0  90 04     BCC $e0a6        
+E0A2  E9 28     SBC #$28         
+E0A4  85 C6     STA $c6          SCRNDX
+E0A6  60        RTS              
+E0A7  AC 6F 02  LDY $026f        KEYBUF
+E0AA  A2 00     LDX #$00         
+E0AC  BD 70 02  LDA $0270,X      
+E0AF  9D 6F 02  STA $026f,X      KEYBUF
+E0B2  E8        INX              
+E0B3  E4 9E     CPX $9e          KEYCNT
+E0B5  D0 F5     BNE $e0ac        
+E0B7  C6 9E     DEC $9e          KEYCNT
+E0B9  98        TYA              
+E0BA  58        CLI              
+E0BB  60        RTS              
+E0BC  20 02 E2  JSR $e202        
+E0BF  A5 9E     LDA $9e          KEYCNT
+E0C1  85 A7     STA $a7          CBLINK
+E0C3  F0 FA     BEQ $e0bf        
+E0C5  78        SEI              
+E0C6  A5 AA     LDA $aa          CUFLFL
+E0C8  F0 09     BEQ $e0d3        
+E0CA  A5 A9     LDA $a9          CHUCUR
+E0CC  A0 00     LDY #$00         
+E0CE  84 AA     STY $aa          CUFLFL
+E0D0  20 06 E6  JSR $e606        
+E0D3  20 A7 E0  JSR $e0a7        
+E0D6  C9 83     CMP #$83         
+E0D8  D0 10     BNE $e0ea        
+E0DA  78        SEI              
+E0DB  A2 09     LDX #$09         
+E0DD  86 9E     STX $9e          KEYCNT
+E0DF  BD 73 E6  LDA $e673,X      
+E0E2  9D 6E 02  STA $026e,X      
+E0E5  CA        DEX              
+E0E6  D0 F7     BNE $e0df        
+E0E8  F0 D5     BEQ $e0bf        
+E0EA  C9 0D     CMP #$0d         
+E0EC  D0 CE     BNE $e0bc        
+E0EE  A4 D5     LDY $d5          SWRPFL
+E0F0  84 AC     STY $ac          SCKBFL
+E0F2  B1 C4     LDA ($c4),Y      SCRPTR
+E0F4  C9 20     CMP #$20         
+E0F6  D0 03     BNE $e0fb        
+E0F8  88        DEY              
+E0F9  D0 F7     BNE $e0f2        
+E0FB  C8        INY              
+E0FC  84 A1     STY $a1          SIPLIM
+E0FE  A0 00     LDY #$00         
+E100  84 C6     STY $c6          SCRNDX
+E102  84 CD     STY $cd          SQUOFL
+E104  A5 A3     LDA $a3          A0220
+E106  30 16     BMI $e11e        
+E108  C5 D8     CMP $d8          SLINNO
+E10A  D0 12     BNE $e11e        
+E10C  A5 A4     LDA $a4          A0221
+E10E  85 C6     STA $c6          SCRNDX
+E110  C5 A1     CMP $a1          SIPLIM
+E112  90 0A     BCC $e11e        
+E114  B0 2B     BCS $e141        
+E116  98        TYA              
+E117  48        PHA              
+E118  8A        TXA              
+E119  48        PHA              
+E11A  A5 AC     LDA $ac          SCKBFL
+E11C  F0 A1     BEQ $e0bf        
+E11E  A4 C6     LDY $c6          SCRNDX
+E120  B1 C4     LDA ($c4),Y      SCRPTR
+E122  85 D9     STA $d9          HOLDCH
+E124  29 3F     AND #$3f         
+E126  06 D9     ASL $d9          HOLDCH
+E128  24 D9     BIT $d9          HOLDCH
+E12A  10 02     BPL $e12e        
+E12C  09 80     ORA #$80         
+E12E  90 04     BCC $e134        
+E130  A6 CD     LDX $cd          SQUOFL
+E132  D0 04     BNE $e138        
+E134  70 02     BVS $e138        
+E136  09 40     ORA #$40         
+E138  E6 C6     INC $c6          SCRNDX
+E13A  20 67 E1  JSR $e167        
+E13D  C4 A1     CPY $a1          SIPLIM
+E13F  D0 17     BNE $e158        
+E141  A9 00     LDA #$00         
+E143  85 AC     STA $ac          SCKBFL
+E145  A9 0D     LDA #$0d         
+E147  A6 AF     LDX $af          INDVC
+E149  E0 03     CPX #$03         
+E14B  F0 06     BEQ $e153        
+E14D  A6 B0     LDX $b0          OUTDVC
+E14F  E0 03     CPX #$03         
+E151  F0 03     BEQ $e156        
+E153  20 02 E2  JSR $e202        
+E156  A9 0D     LDA #$0d         
+E158  85 D9     STA $d9          HOLDCH
+E15A  68        PLA              
+E15B  AA        TAX              
+E15C  68        PLA              
+E15D  A8        TAY              
+E15E  A5 D9     LDA $d9          HOLDCH
+E160  C9 DE     CMP #$de         
+E162  D0 02     BNE $e166        
+E164  A9 FF     LDA #$ff         
+E166  60        RTS              
+E167  C9 22     CMP #$22         
+E169  D0 08     BNE $e173        
+E16B  A5 CD     LDA $cd          SQUOFL
+E16D  49 01     EOR #$01         
+E16F  85 CD     STA $cd          SQUOFL
+E171  A9 22     LDA #$22         
+E173  60        RTS              
+E174  09 40     ORA #$40         
+E176  A6 9F     LDX $9f          SREVFL
+E178  F0 02     BEQ $e17c        
+E17A  09 80     ORA #$80         
+E17C  A6 DC     LDX $dc          CHICNT
+E17E  F0 02     BEQ $e182        
+E180  C6 DC     DEC $dc          CHICNT
+E182  20 06 E6  JSR $e606        
+E185  E6 C6     INC $c6          SCRNDX
+E187  A4 D5     LDY $d5          SWRPFL
+E189  C4 C6     CPY $c6          SCRNDX
+E18B  B0 19     BCS $e1a6        
+E18D  A6 D8     LDX $d8          SLINNO
+E18F  C0 4F     CPY #$4f         
+E191  D0 0C     BNE $e19f        
+E193  20 B3 E1  JSR $e1b3        
+E196  20 43 E3  JSR $e343        
+E199  A9 00     LDA #$00         
+E19B  85 C6     STA $c6          SCRNDX
+E19D  F0 07     BEQ $e1a6        
+E19F  E0 18     CPX #$18         
+E1A1  D0 1B     BNE $e1be        
+E1A3  20 C4 E1  JSR $e1c4        
+E1A6  68        PLA              
+E1A7  A8        TAY              
+E1A8  A5 DC     LDA $dc          CHICNT
+E1AA  F0 02     BEQ $e1ae        
+E1AC  46 CD     LSR $cd          SQUOFL
+E1AE  68        PLA              
+E1AF  AA        TAX              
+E1B0  68        PLA              
+E1B1  58        CLI              
+E1B2  60        RTS              
+E1B3  E0 17     CPX #$17         
+E1B5  B0 06     BCS $e1bd        
+E1B7  B5 E2     LDA $e2,X        LWMARG
+E1B9  09 80     ORA #$80         
+E1BB  95 E2     STA $e2,X        LWMARG
+E1BD  60        RTS              
+E1BE  20 CD E1  JSR $e1cd        
+E1C1  4C A6 E1  JMP $e1a6        
+E1C4  20 69 E3  JSR $e369        
+E1C7  C6 A3     DEC $a3          A0220
+E1C9  C6 D8     DEC $d8          SLINNO
+E1CB  A6 D8     LDX $d8          SLINNO
+E1CD  16 E1     ASL $e1,X        BOTWIN
+E1CF  56 E1     LSR $e1,X        BOTWIN
+E1D1  20 B3 E1  JSR $e1b3        
+E1D4  A5 C6     LDA $c6          SCRNDX
+E1D6  48        PHA              
+E1D7  20 7F E0  JSR $e07f        
+E1DA  68        PLA              
+E1DB  85 C6     STA $c6          SCRNDX
+E1DD  60        RTS              
+E1DE  A0 27     LDY #$27         
+E1E0  A6 D8     LDX $d8          SLINNO
+E1E2  D0 06     BNE $e1ea        
+E1E4  86 C6     STX $c6          SCRNDX
+E1E6  68        PLA              
+E1E7  68        PLA              
+E1E8  D0 BC     BNE $e1a6        
+E1EA  B5 DF     LDA $df,X        ZFE
+E1EC  30 05     BMI $e1f3        
+E1EE  CA        DEX              
+E1EF  B5 DF     LDA $df,X        ZFE
+E1F1  A0 4F     LDY #$4f         
+E1F3  CA        DEX              
+E1F4  86 D8     STX $d8          SLINNO
+E1F6  85 C5     STA $c5          
+E1F8  BD 5B E6  LDA $e65b,X      
+E1FB  85 C4     STA $c4          SCRPTR
+E1FD  84 C6     STY $c6          SCRNDX
+E1FF  84 D5     STY $d5          SWRPFL
+E201  60        RTS              
+E202  48        PHA              
+E203  85 D9     STA $d9          HOLDCH
+E205  8A        TXA              
+E206  48        PHA              
+E207  98        TYA              
+E208  48        PHA              
+E209  A9 00     LDA #$00         
+E20B  85 AC     STA $ac          SCKBFL
+E20D  A4 C6     LDY $c6          SCRNDX
+E20F  A5 D9     LDA $d9          HOLDCH
+E211  10 03     BPL $e216        
+E213  4C A4 E2  JMP $e2a4        
+E216  C9 0D     CMP #$0d         
+E218  D0 03     BNE $e21d        
+E21A  4C 59 E3  JMP $e359        
+E21D  C9 20     CMP #$20         
+E21F  90 08     BCC $e229        
+E221  29 3F     AND #$3f         
+E223  20 67 E1  JSR $e167        
+E226  4C 76 E1  JMP $e176        
+E229  A6 DC     LDX $dc          CHICNT
+E22B  F0 03     BEQ $e230        
+E22D  4C 7A E1  JMP $e17a        
+E230  C9 14     CMP #$14         
+E232  D0 1C     BNE $e250        
+E234  88        DEY              
+E235  84 C6     STY $c6          SCRNDX
+E237  10 06     BPL $e23f        
+E239  20 DE E1  JSR $e1de        
+E23C  4C 4A E2  JMP $e24a        
+E23F  C8        INY              
+E240  B1 C4     LDA ($c4),Y      SCRPTR
+E242  88        DEY              
+E243  91 C4     STA ($c4),Y      SCRPTR
+E245  C8        INY              
+E246  C4 D5     CPY $d5          SWRPFL
+E248  D0 F5     BNE $e23f        
+E24A  A9 20     LDA #$20         
+E24C  91 C4     STA ($c4),Y      SCRPTR
+E24E  D0 3C     BNE $e28c        
+E250  A6 CD     LDX $cd          SQUOFL
+E252  F0 03     BEQ $e257        
+E254  4C 7A E1  JMP $e17a        
+E257  C9 12     CMP #$12         
+E259  D0 02     BNE $e25d        
+E25B  85 9F     STA $9f          SREVFL
+E25D  C9 13     CMP #$13         
+E25F  D0 03     BNE $e264        
+E261  20 79 E0  JSR $e079        
+E264  C9 1D     CMP #$1d         
+E266  D0 12     BNE $e27a        
+E268  C8        INY              
+E269  84 C6     STY $c6          SCRNDX
+E26B  88        DEY              
+E26C  C4 D5     CPY $d5          SWRPFL
+E26E  90 07     BCC $e277        
+E270  20 43 E3  JSR $e343        
+E273  A0 00     LDY #$00         
+E275  84 C6     STY $c6          SCRNDX
+E277  4C A6 E1  JMP $e1a6        
+E27A  C9 11     CMP #$11         
+E27C  D0 0E     BNE $e28c        
+E27E  18        CLC              
+E27F  98        TYA              
+E280  69 28     ADC #$28         
+E282  A8        TAY              
+E283  C5 D5     CMP $d5          SWRPFL
+E285  90 EE     BCC $e275        
+E287  F0 EC     BEQ $e275        
+E289  20 43 E3  JSR $e343        
+E28C  4C A6 E1  JMP $e1a6        
+E28F  E8        INX              
+E290  85 D8     STA $d8          SLINNO
+E292  98        TYA              
+E293  E9 28     SBC #$28         
+E295  85 C6     STA $c6          SCRNDX
+E297  E6 D8     INC $d8          SLINNO
+E299  AD 5B E6  LDA $e65b        
+E29C  85 C4     STA $c4          SCRPTR
+E29E  A5 E0     LDA $e0          A0229
+E2A0  85 C5     STA $c5          
+E2A2  D0 E8     BNE $e28c        
+E2A4  29 7F     AND #$7f         
+E2A6  C9 7F     CMP #$7f         
+E2A8  D0 02     BNE $e2ac        
+E2AA  A9 5E     LDA #$5e         
+E2AC  C9 20     CMP #$20         
+E2AE  90 03     BCC $e2b3        
+E2B0  4C 74 E1  JMP $e174        
+E2B3  C9 0D     CMP #$0d         
+E2B5  D0 03     BNE $e2ba        
+E2B7  4C 59 E3  JMP $e359        
+E2BA  A6 CD     LDX $cd          SQUOFL
+E2BC  D0 30     BNE $e2ee        
+E2BE  C9 14     CMP #$14         
+E2C0  D0 28     BNE $e2ea        
+E2C2  A4 D5     LDY $d5          SWRPFL
+E2C4  B1 C4     LDA ($c4),Y      SCRPTR
+E2C6  C9 20     CMP #$20         
+E2C8  D0 04     BNE $e2ce        
+E2CA  C4 C6     CPY $c6          SCRNDX
+E2CC  D0 07     BNE $e2d5        
+E2CE  C0 4F     CPY #$4f         
+E2D0  F0 BA     BEQ $e28c        
+E2D2  20 E2 E3  JSR $e3e2        
+E2D5  A4 D5     LDY $d5          SWRPFL
+E2D7  88        DEY              
+E2D8  B1 C4     LDA ($c4),Y      SCRPTR
+E2DA  C8        INY              
+E2DB  91 C4     STA ($c4),Y      SCRPTR
+E2DD  88        DEY              
+E2DE  C4 C6     CPY $c6          SCRNDX
+E2E0  D0 F5     BNE $e2d7        
+E2E2  A9 20     LDA #$20         
+E2E4  91 C4     STA ($c4),Y      SCRPTR
+E2E6  E6 DC     INC $dc          CHICNT
+E2E8  D0 56     BNE $e340        
+E2EA  A6 DC     LDX $dc          CHICNT
+E2EC  F0 05     BEQ $e2f3        
+E2EE  09 40     ORA #$40         
+E2F0  4C 7A E1  JMP $e17a        
+E2F3  C9 11     CMP #$11         
+E2F5  D0 2B     BNE $e322        
+E2F7  A5 C6     LDA $c6          SCRNDX
+E2F9  C9 28     CMP #$28         
+E2FB  90 06     BCC $e303        
+E2FD  E9 28     SBC #$28         
+E2FF  85 C6     STA $c6          SCRNDX
+E301  B0 3D     BCS $e340        
+E303  A6 D8     LDX $d8          SLINNO
+E305  F0 39     BEQ $e340        
+E307  B5 DF     LDA $df,X        ZFE
+E309  10 07     BPL $e312        
+E30B  C6 D8     DEC $d8          SLINNO
+E30D  20 7F E0  JSR $e07f        
+E310  90 2E     BCC $e340        
+E312  CA        DEX              
+E313  CA        DEX              
+E314  86 D8     STX $d8          SLINNO
+E316  20 7F E0  JSR $e07f        
+E319  A5 C6     LDA $c6          SCRNDX
+E31B  18        CLC              
+E31C  69 28     ADC #$28         
+E31E  85 C6     STA $c6          SCRNDX
+E320  D0 1E     BNE $e340        
+E322  C9 12     CMP #$12         
+E324  D0 04     BNE $e32a        
+E326  A9 00     LDA #$00         
+E328  85 9F     STA $9f          SREVFL
+E32A  C9 1D     CMP #$1d         
+E32C  D0 0B     BNE $e339        
+E32E  88        DEY              
+E32F  84 C6     STY $c6          SCRNDX
+E331  10 0D     BPL $e340        
+E333  20 DE E1  JSR $e1de        
+E336  4C A6 E1  JMP $e1a6        
+E339  C9 13     CMP #$13         
+E33B  D0 03     BNE $e340        
+E33D  20 4B E0  JSR $e04b        
+E340  4C A6 E1  JMP $e1a6        
+E343  38        SEC              
+E344  46 A3     LSR $a3          A0220
+E346  A6 D8     LDX $d8          SLINNO
+E348  E8        INX              
+E349  E0 19     CPX #$19         
+E34B  D0 03     BNE $e350        
+E34D  20 69 E3  JSR $e369        
+E350  B5 E0     LDA $e0,X        A0229
+E352  10 F4     BPL $e348        
+E354  86 D8     STX $d8          SLINNO
+E356  4C 7F E0  JMP $e07f        
+E359  A9 00     LDA #$00         
+E35B  85 DC     STA $dc          CHICNT
+E35D  85 9F     STA $9f          SREVFL
+E35F  85 CD     STA $cd          SQUOFL
+E361  85 C6     STA $c6          SCRNDX
+E363  20 43 E3  JSR $e343        
+E366  4C A6 E1  JMP $e1a6        
+E369  A0 00     LDY #$00         
+E36B  84 C4     STY $c4          SCRPTR
+E36D  A9 80     LDA #$80         
+E36F  85 C8     STA $c8          
+E371  85 C5     STA $c5          
+E373  A9 28     LDA #$28         
+E375  24 E1     BIT $e1          BOTWIN
+E377  30 02     BMI $e37b        
+E379  A9 50     LDA #$50         
+E37B  85 C7     STA $c7          SCMPTR
+E37D  A9 34     LDA #$34         
+E37F  8D 11 E8  STA $e811        AE811
+E382  B1 C7     LDA ($c7),Y      SCMPTR
+E384  91 C4     STA ($c4),Y      SCRPTR
+E386  C8        INY              
+E387  D0 F9     BNE $e382        
+E389  E6 C8     INC $c8          
+E38B  E6 C5     INC $c5          
+E38D  A9 84     LDA #$84         
+E38F  C5 C8     CMP $c8          
+E391  D0 EF     BNE $e382        
+E393  A9 E8     LDA #$e8         
+E395  85 C4     STA $c4          SCRPTR
+E397  C6 C5     DEC $c5          
+E399  A9 20     LDA #$20         
+E39B  C6 C4     DEC $c4          SCRPTR
+E39D  C6 C7     DEC $c7          SCMPTR
+E39F  91 C4     STA ($c4),Y      SCRPTR
+E3A1  D0 F8     BNE $e39b        
+E3A3  A2 19     LDX #$19         
+E3A5  86 D8     STX $d8          SLINNO
+E3A7  A2 00     LDX #$00         
+E3A9  C6 D8     DEC $d8          SLINNO
+E3AB  B5 E0     LDA $e0,X        A0229
+E3AD  29 7F     AND #$7f         
+E3AF  B4 E1     LDY $e1,X        BOTWIN
+E3B1  10 02     BPL $e3b5        
+E3B3  09 80     ORA #$80         
+E3B5  95 E0     STA $e0,X        A0229
+E3B7  E8        INX              
+E3B8  E0 19     CPX #$19         
+E3BA  D0 EF     BNE $e3ab        
+E3BC  A9 83     LDA #$83         
+E3BE  85 F8     STA $f8          
+E3C0  A5 E0     LDA $e0          A0229
+E3C2  10 E3     BPL $e3a7        
+E3C4  A9 3C     LDA #$3c         
+E3C6  8D 11 E8  STA $e811        AE811
+E3C9  A9 FE     LDA #$fe         
+E3CB  CD 12 E8  CMP $e812        AE812
+E3CE  D0 0F     BNE $e3df        
+E3D0  A0 08     LDY #$08         
+E3D2  8D 45 E8  STA $e845        AE845
+E3D5  2C 4D E8  BIT $e84d        AE84D
+E3D8  50 FB     BVC $e3d5        
+E3DA  88        DEY              
+E3DB  D0 F5     BNE $e3d2        
+E3DD  84 9E     STY $9e          KEYCNT
+E3DF  A6 D8     LDX $d8          SLINNO
+E3E1  60        RTS              
+E3E2  A6 D8     LDX $d8          SLINNO
+E3E4  E8        INX              
+E3E5  A9 34     LDA #$34         
+E3E7  8D 11 E8  STA $e811        AE811
+E3EA  E0 18     CPX #$18         
+E3EC  F0 33     BEQ $e421        
+E3EE  90 03     BCC $e3f3        
+E3F0  4C C4 E1  JMP $e1c4        
+E3F3  A2 17     LDX #$17         
+E3F5  B5 E1     LDA $e1,X        BOTWIN
+E3F7  09 80     ORA #$80         
+E3F9  85 C8     STA $c8          
+E3FB  B4 E0     LDY $e0,X        A0229
+E3FD  30 02     BMI $e401        
+E3FF  29 7F     AND #$7f         
+E401  95 E1     STA $e1,X        BOTWIN
+E403  98        TYA              
+E404  09 80     ORA #$80         
+E406  85 C5     STA $c5          
+E408  A0 27     LDY #$27         
+E40A  BD 5C E6  LDA $e65c,X      
+E40D  85 C7     STA $c7          SCMPTR
+E40F  BD 5B E6  LDA $e65b,X      
+E412  85 C4     STA $c4          SCRPTR
+E414  B1 C4     LDA ($c4),Y      SCRPTR
+E416  91 C7     STA ($c7),Y      SCMPTR
+E418  88        DEY              
+E419  10 F9     BPL $e414        
+E41B  CA        DEX              
+E41C  E4 D8     CPX $d8          SLINNO
+E41E  D0 D5     BNE $e3f5        
+E420  E8        INX              
+E421  B5 E0     LDA $e0,X        A0229
+E423  09 80     ORA #$80         
+E425  85 C5     STA $c5          
+E427  29 7F     AND #$7f         
+E429  95 E0     STA $e0,X        A0229
+E42B  BD 5B E6  LDA $e65b,X      
+E42E  85 C4     STA $c4          SCRPTR
+E430  A0 27     LDY #$27         
+E432  A9 20     LDA #$20         
+E434  91 C4     STA ($c4),Y      SCRPTR
+E436  88        DEY              
+E437  10 FB     BPL $e434        
+E439  A9 3C     LDA #$3c         
+E43B  8D 11 E8  STA $e811        AE811
+E43E  58        CLI              
+E43F  4C 7F E0  JMP $e07f        
+E442  48        PHA              
+E443  8A        TXA              
+E444  48        PHA              
+E445  98        TYA              
+E446  48        PHA              
+E447  BA        TSX              
+E448  BD 04 01  LDA $0104,X      
+E44B  29 10     AND #$10         
+E44D  F0 03     BEQ $e452        
+E44F  6C 92 00  JMP ($0092)      BRKVEC
+E452  6C 90 00  JMP ($0090)      IRQVEC
+E455  20 68 F7  JSR $f768        
+E458  A5 A7     LDA $a7          CBLINK
+E45A  D0 18     BNE $e474        
+E45C  C6 A8     DEC $a8          BLKCLK
+E45E  D0 14     BNE $e474        
+E460  A9 14     LDA #$14         
+E462  85 A8     STA $a8          BLKCLK
+E464  A4 C6     LDY $c6          SCRNDX
+E466  46 AA     LSR $aa          CUFLFL
+E468  B1 C4     LDA ($c4),Y      SCRPTR
+E46A  B0 04     BCS $e470        
+E46C  E6 AA     INC $aa          CUFLFL
+E46E  85 A9     STA $a9          CHUCUR
+E470  49 80     EOR #$80         
+E472  91 C4     STA ($c4),Y      SCRPTR
+E474  A2 FF     LDX #$ff         
+E476  86 A6     STX $a6          KBCODE
+E478  E8        INX              
+E479  86 98     STX $98          SHFTFL
+E47B  A2 50     LDX #$50         
+E47D  AD 10 E8  LDA $e810        AE810
+E480  29 F0     AND #$f0         
+E482  8D 10 E8  STA $e810        AE810
+E485  A0 00     LDY #$00         
+E487  AD 10 E8  LDA $e810        AE810
+E48A  0A        ASL A            
+E48B  0A        ASL A            
+E48C  0A        ASL A            
+E48D  10 06     BPL $e495        
+E48F  84 F9     STY $f9          A0207
+E491  A9 3D     LDA #$3d         
+E493  D0 06     BNE $e49b        
+E495  A5 F9     LDA $f9          A0207
+E497  D0 05     BNE $e49e        
+E499  A9 35     LDA #$35         
+E49B  8D 13 E8  STA $e813        AE813
+E49E  90 09     BCC $e4a9        
+E4A0  84 FA     STY $fa          A0208
+E4A2  AD 40 E8  LDA $e840        AE840
+E4A5  09 10     ORA #$10         
+E4A7  D0 09     BNE $e4b2        
+E4A9  A5 FA     LDA $fa          A0208
+E4AB  D0 08     BNE $e4b5        
+E4AD  AD 40 E8  LDA $e840        AE840
+E4B0  29 EF     AND #$ef         
+E4B2  8D 40 E8  STA $e840        AE840
+E4B5  A0 08     LDY #$08         
+E4B7  AD 12 E8  LDA $e812        AE812
+E4BA  CD 12 E8  CMP $e812        AE812
+E4BD  D0 F6     BNE $e4b5        
+E4BF  4A        LSR A            
+E4C0  B0 1C     BCS $e4de        
+E4C2  48        PHA              
+E4C3  BD 0A E6  LDA $e60a,X      
+E4C6  D0 06     BNE $e4ce        
+E4C8  A9 01     LDA #$01         
+E4CA  85 98     STA $98          SHFTFL
+E4CC  D0 0F     BNE $e4dd        
+E4CE  C9 FF     CMP #$ff         
+E4D0  F0 0B     BEQ $e4dd        
+E4D2  C9 3C     CMP #$3c         
+E4D4  D0 05     BNE $e4db        
+E4D6  2C 11 E8  BIT $e811        AE811
+E4D9  30 02     BMI $e4dd        
+E4DB  86 A6     STX $a6          KBCODE
+E4DD  68        PLA              
+E4DE  CA        DEX              
+E4DF  F0 08     BEQ $e4e9        
+E4E1  88        DEY              
+E4E2  D0 DB     BNE $e4bf        
+E4E4  EE 10 E8  INC $e810        AE810
+E4E7  D0 CC     BNE $e4b5        
+E4E9  A5 A6     LDA $a6          KBCODE
+E4EB  C5 97     CMP $97          A0203
+E4ED  F0 1C     BEQ $e50b        
+E4EF  85 97     STA $97          A0203
+E4F1  AA        TAX              
+E4F2  30 17     BMI $e50b        
+E4F4  BD 0A E6  LDA $e60a,X      
+E4F7  46 98     LSR $98          SHFTFL
+E4F9  90 02     BCC $e4fd        
+E4FB  09 80     ORA #$80         
+E4FD  A6 9E     LDX $9e          KEYCNT
+E4FF  9D 6F 02  STA $026f,X      KEYBUF
+E502  E8        INX              
+E503  E0 0A     CPX #$0a         
+E505  D0 02     BNE $e509        
+E507  A2 00     LDX #$00         
+E509  86 9E     STX $9e          KEYCNT
+E50B  4C 00 E6  JMP $e600        

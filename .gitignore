@@ -1,0 +1,8 @@
+# build outputs (build.sh)
+driver/*.bin
+basic/lre-a000.bin
+*.lbl
+ext2/*.bin
+attr/*.bin
+rom/boot.bin
+__pycache__/

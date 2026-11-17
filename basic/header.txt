@@ -1,0 +1,33 @@
+;==============================================================================
+; PET 2001 LRE - graphics BASIC at $A000-$AFFF (card ROM set 1, BASIC 4)
+;
+; Commodore HSG ("High Speed Graphik") BASIC, as in the HRE ROM 324993-02
+; (C) 1984 Commodore Electronics Ltd., adapted for the PET 2001 LRE.
+;
+; Lineage
+;   HSG ROM   Commodore Germany, graphics card with Thomson EF9365/66 GDP,
+;             registers at $AF70-$AF7F, mode $AF00, image data $AF20.
+;   HRE       324993-02: the same BASIC for the 8296 HRE board; the GDP
+;             registers are a RAM copy at $03A0-$03B1 and a software driver
+;             (324992-02, $8800) draws into the bitmap.
+;   LRE       driver at $E900 (320x200, C64 layout at $8000), keyword table
+;             moved to $AF01, new commands FONT, GFXBASIC, CAPS, cold start
+;             hook. Lines changed against 324993-02 are marked "LRE".
+;
+; Names of the GDP routines and the register description follow the
+; disassembly of the HSG ROM by Bodo Hinueber (Rabenauge):
+;   https://gitlab.com/rabenauge/commodore-hsg
+;
+; Coordinates
+;   IPLOT/IDPLOT/ICRCL/ARCUS radii: device pixels, X 0..319, Y 0..199,
+;   origin bottom left; the driver clips everything outside.
+;   PLOT/DPLOT: ((v+MAP offset)*SCALE+PSPACE offset)*DEV, DEVX = 512.0,
+;   DEVY = 256.0 (HSG format B), i.e. MAP/PSPACE still address 512x256.
+;   FMT256 = 1 (always on the LRE) halves Y radii of ICRCL/ARCUS (ellipses).
+;
+; Build:  acme -l lre_a000.lbl -o lre-a000.bin lre_a000.asm
+;         (bit identical to the former patch build, see make_card.sh)
+; This file was generated once by gen.py/names.py and is now the source.
+;==============================================================================
+
+!to "lre-a000.bin", plain

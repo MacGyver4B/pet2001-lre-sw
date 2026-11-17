@@ -1,0 +1,84 @@
+Name       PET2001LRE_GLUE;
+PartNo     00;
+Date       17.11.2026;
+Revision   07;
+Designer   Stefan;
+Company    Natas;
+Assembly   PET 2001 LRE 320x200 Graphic;
+Location   LRE U11;
+Device     g22v10;
+
+/* Inputs */
+PIN 1  = !PHI2;      /* Bphi1: CPU phi1 (U1 pin 3) -> R6 -> JCPU pin 2   */
+                     /* -> U15 74HCT1G17; PHI2 = !Bphi1                  */
+                     /* (6550 pin 7 / HC3 PHI2 no longer used)           */
+PIN 2  = RW;         /* 6550 socket pin 12 (HC3) or 2114 /WE (HF8 pin 10)*/
+                     /* high = read, low only on CPU write to screen RAM */
+PIN 3  = !SEL8;      /* JCPU, $8xxx                                      */
+PIN 4  = !SEL9;      /* JCPU, $9xxx                                      */
+PIN 5  = VA7;        /* 6550 socket, CPU address during CPU access       */
+PIN 6  = VA8;
+PIN 7  = VA9;
+PIN 8  = BA10;       /* JCPU                                             */
+PIN 9  = BA11;       /* JCPU                                             */
+PIN 10 = VD0;        /* register data bit 0                              */
+PIN 11 = VD1;        /* register data bit 1                              */
+PIN 13 = !RES;       /* JCPU, /RES (CPU socket pin 40)                   */
+
+/* Outputs */
+PIN 14 = !SRAM_OE;   /* 62256 /OE                    (was pin 19)        */
+PIN 15 = !EPROM_OE;  /* char EPROM /OE               (was pin 18)        */
+PIN 16 = ATTR;       /* -> SRAM A14 (ATTRRAM plane)                      */
+PIN 17 = !BUF_OE;    /* 74LS245 (SD<->VD) /OE                            */
+PIN 18 = ATTREN;     /* register bit 1 -> 74LS175 /MR (was pin 15, 12 PT) */
+PIN 19 = !GMODE;     /* register bit 0 -> U10 /OE  (was pin 14, 10 PT)   */
+PIN 20 = !SRAM_WE;   /* 62256 /WE                                        */
+PIN 21 = GCPU;       /* -> S of U7-U10 (address mux)                     */
+PIN 22 = !SEL8P;     /* -> JWIRES1 pin 1 -> E5 pin 9                     */
+PIN 23 = SA13;       /* -> SRAM A13 (bank select)                        */
+
+/* Control register (write: latch + SRAM shadow, read: SRAM shadow)
+   Two windows, only one of them active at a time:
+     text mode:    $8F80-$8FFF  "ON"  register
+                   bit 0 = 1: graphic on, 0: no change
+                   bit 1    : attributes on/off
+     graphic mode: $9F80-$9FFF  "OFF" register
+                   bit 0 = 1: graphic off, 0: no change
+                   bit 1    : ignored
+   A zero write never changes the mode, so a clear loop running over
+   $9F80 (e.g. 32 pages from $8000) leaves graphics on.
+   Both bits are cleared by reset.                                       */
+REG      = (SEL8 & !GMODE # SEL9 & GMODE)
+         & BA11 & BA10 & VA9 & VA8 & VA7;
+REGWR    = REG & !RW & PHI2;
+WRT      = REGWR & !GMODE;            /* write to the ON register  */
+WRG      = REGWR &  GMODE;            /* write to the OFF register */
+
+GMODE    = !RES & (WRT & VD0 # GMODE & !WRG # GMODE & !VD0);
+ATTREN   = !RES & (WRT & VD1 # !WRT & ATTREN # VD1 & ATTREN);
+
+/* CPU access to screen memory: $8xxx always, $9xxx only in graphic mode */
+SEL8P    = SEL8 # SEL9 & GMODE;
+
+/* Address mux to CPU view (C64 hires layout): graphic mode + CPU access */
+GCPU     = GMODE & (SEL8 # SEL9);
+
+/* SRAM: write only during PHI2, outputs active except when writing */
+SRAM_WE  = PHI2 & !RW;
+SRAM_OE  = RW;
+
+/* SRAM planes (A14/A13):
+   0/0 graphic bitmap, 0/1 text, 1/1 ATTRRAM, 1/0 register shadow (text) */
+SA13     = !GMODE & !REG;
+
+/* ATTRRAM: CPU $8800-$8FFF in text mode.
+   Video fetch: the PET video address changes at the start of PHI2
+   (74177 after LOAD), so the attribute is read during PHI2 and latched
+   by U14 (74LS175, Cp = Bphi1) on the PHI2 falling edge. During PHI1
+   the char code is presented to the char EPROM (A14 = 0).           */
+ATTR     = !GMODE & SEL8 & BA11
+         # !GMODE & !SEL8P & PHI2;
+
+/* Video path: EPROM in text mode, '245 SD<->VD in all other cases */
+EPROM_OE = !GMODE & !SEL8P;    /* text:    EPROM Q0-Q7  -> VD0-VD7 */
+BUF_OE   = !EPROM_OE;          /* graphic: SRAM SD0-SD7 -> VD0-VD7 */

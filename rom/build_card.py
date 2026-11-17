@@ -1,0 +1,143 @@
+"""Build the 27512 image of the PET 2001 LRE CPU card.
+set 0 = image $0000-$7FFF (BASIC 2), set 1 = $8000-$FFFF (BASIC 4)
+CPU address A maps to image offset set*$8000 + (A - $8000).
+usage: python3 build_card.py out.bin"""
+import os as _os
+ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
+import sys, os
+
+R = _os.path.join(ROOT, 'roms')
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+
+def rd(name, size=None):
+    b = open(os.path.join(R, name) if not os.path.isabs(name) else name, 'rb').read()
+    if size is not None:
+        assert len(b) == size, (name, len(b), size)
+    return b
+
+
+img = bytearray(b'\xff' * 0x10000)
+
+
+def put(set_, addr, data):
+    off = set_ * 0x8000 + (addr - 0x8000)
+    assert 0xA000 <= addr and addr + len(data) <= 0x10000
+    assert not (addr < 0xE900 and addr + len(data) > 0xE800), 'overlaps I/O page'
+    img[off:off + len(data)] = data
+
+
+boot = open(os.path.join(HERE, 'boot.bin'), 'rb').read()
+BOOT = 0xEFC0
+
+
+# ---- editor attributes (attr/): code + editor patches, per set
+def attr(set_):
+    lbl = {l.split('=')[0].strip(): int(l.split('$')[1].split()[0], 16)
+           for l in open(ROOT + '/attr/attr%d.lbl' % set_) if '$' in l}
+    return lbl, open(ROOT + '/attr/attr%d.bin' % set_, 'rb').read()
+def edpatch(ed, sites, lbl):
+    """sites: (addr, expected bytes, label, kind) kind J=JMP, S=JSR; rest of the expected bytes -> NOP"""
+    for a, want, name, kind in sites:
+        o = a - 0xE000
+        assert bytes(ed[o:o + len(want)]) == bytes(want), '%04X %s' % (a, bytes(ed[o:o+len(want)]).hex())
+        t = lbl[name]
+        new = [0x4C if kind == 'J' else 0x20, t & 0xFF, t >> 8]
+        if name != 'chrout':
+            new += [0xEA] * (len(want) - 3)
+        ed[o:o + len(new)] = bytes(new)
+def edsites(base):   # addresses differ between the editors, the code is the same
+    b = base
+    return [(b['chrout'], [0x48, 0x85, 0xD9], 'chrout', 'J'),
+            (b['pstore'], [0x20, b['store'] & 0xFF, b['store'] >> 8], 'pstore', 'S'),
+            (b['del'], [0xC8, 0xB1, 0xC4, 0x88, 0x91, 0xC4, 0xC8, 0xC4, 0xD5, 0xD0, 0xF5], 'del', 'S'),
+            (b['ins'], [0xA4, 0xD5, 0x88, 0xB1, 0xC4, 0xC8, 0x91, 0xC4, 0x88, 0xC4, 0xC6, 0xD0, 0xF5, 0xA9, 0x20, 0x91, 0xC4], 'ins', 'S'),
+            (b['scroll'], [0xA0, 0x00, 0x84, 0xC4], 'scroll', 'J'),
+            (b['cp40'], [0xB1, 0xC4, 0x91, 0xC7, 0x88, 0x10, 0xF9], 'cp40', 'S'),
+            (b['clr40'], [0xA0, 0x27, 0xA9, 0x20, 0x91, 0xC4, 0x88, 0x10, 0xFB], 'clr40', 'S'),
+            (b['cls'], [0xA9, 0x20, 0x9D, 0x00, 0x80, 0x9D, 0x00, 0x81, 0x9D, 0x00, 0x82, 0x9D, 0x00, 0x83, 0xCA, 0xD0, 0xF1], 'cls', 'S')]
+def rptpatch(ed, a, set_):
+    """key repeat: CMP $97:BEQ out -> JMP rpt:NOP"""
+    t = [int(l.split('$')[1].split()[0], 16) for l in open(ROOT + '/attr/rpt%d.lbl' % set_) if l.split('=')[0].strip() == 'rpt'][0]
+    o = a - 0xE000
+    assert bytes(ed[o:o + 4]) == bytes([0xC5, 0x97, 0xF0, 0x1C]), '%04X' % a
+    ed[o:o + 4] = bytes([0x4C, t & 0xFF, t >> 8, 0xEA])
+ED4 = dict(chrout=0xE202, pstore=0xE182, store=0xE606, **{'del': 0xE23F}, ins=0xE2D5, scroll=0xE369, cp40=0xE414, clr40=0xE430, cls=0xE068)
+ED2 = dict(chrout=0xE3D8, pstore=0xE35A, store=0xE6EA, **{'del': 0xE415}, ins=0xE4AB, scroll=0xE540, cp40=0xE5ED, clr40=0xE609, cls=0xE246)
+
+# ---- set 0: BASIC 2 + Basic Expand ----
+exp12 = rd('BASIC2expand-12k-auto.bin', 0x3000)       # $B000 Expand (+stub $BFF8), $C000 BASIC 2
+assert exp12[0x1000:] == rd('basic-2.901465-01-02.bin', 0x2000)
+# graphics BASIC for BASIC 2 (324993 relocated, ext2/): hooks patched into BASIC 2
+x2 = {l.split('=')[0].strip(): int(l.split('$')[1].split()[0], 16)
+      for l in open(ROOT + '/ext2/ext2.lbl') if '$' in l}
+a2 = bytearray(rd(ROOT + '/ext2/lre-a000-b2.bin', 0x1000))
+_al, _ab = attr(0)                                    # file starts at 'scroll' ($A10A), main part at 'chrout'
+for a0, a1, free in ((_al['scroll'], _al['scrend'], False), (_al['chrout'], _al['attrend'], True)):
+    if free:
+        assert all(b in (0xAA, 0xFF) for b in a2[a0 - 0xA000:a1 - 0xA000]), 'attr overlaps at %04X' % a0
+    a2[a0 - 0xA000:a1 - 0xA000] = _ab[a0 - _al['scroll']:a1 - _al['scroll']]
+_r0 = open(ROOT + '/attr/rpt0.bin', 'rb').read()               # key repeat at $AE90
+assert all(b in (0xAA, 0xFF) for b in a2[0xAE90 - 0xA000:0xAE90 - 0xA000 + len(_r0)]), 'key repeat overlaps'
+a2[0xAE90 - 0xA000:0xAE90 - 0xA000 + len(_r0)] = _r0
+put(0, 0xA000, bytes(a2))
+e12 = bytearray(exp12)
+def p2(a, want, new):                                 # patch BASIC 2 ($C000-$DFFF in exp12 at +$1000)
+    o = a - 0xB000
+    assert e12[o:o + len(want)] == bytes(want), '%04X' % a
+    e12[o:o + len(new)] = bytes(new)
+xh, ch2 = x2['xhook'], x2['crhook']
+p2(0xC3A5, [0x20, 0x95, 0xC4], [0x20, ch2 & 0xFF, ch2 >> 8])   # main loop: tokenize
+p2(0xC3AE, [0x20, 0x95, 0xC4], [0x20, ch2 & 0xFF, ch2 >> 8])
+p2(0xC6FA, [0x20, 0x00, 0xC7], [0x20, xh & 0xFF, xh >> 8])     # EXECST: execute statement
+p2(0xC850, [0x4C, 0x00, 0xC7], [0x4C, xh & 0xFF, xh >> 8])     # IF ... THEN statement
+put(0, 0xB000, bytes(e12))
+ed2 = bytearray(rd('edit-2-n-auto.bin', 0x800))       # JMP $BFF8 after power-on message
+i = ed2.find(bytes([0x4C, 0xF8, 0xBF])); assert i > 0 and ed2.count(bytes([0x4C, 0xF8, 0xBF])) == 1
+ed2[i + 1:i + 3] = bytes([x2['coldhook'] & 0xFF, x2['coldhook'] >> 8])   # -> Basic Expand + graphics BASIC
+edpatch(ed2, edsites(ED2), attr(0)[0])
+rptpatch(ed2, 0xE6C4, 0)
+put(0, 0xE000, bytes(ed2))
+k2 = bytearray(rd('kernal-2.901465-03.bin', 0x1000))
+assert k2[0xFFC:0xFFE] == bytes([0xD1, 0xFC])
+k2[0xFFC:0xFFE] = bytes([BOOT & 0xFF, BOOT >> 8])
+put(0, 0xF000, k2)
+
+# ---- set 1: BASIC 4 ----
+lre_a = ROOT + '/basic/lre-a000.bin'
+if os.path.exists(lre_a):
+    put(1, 0xA000, open(lre_a, 'rb').read())        # patched 324993 (needs driver at $E900)
+b4 = bytearray(rd('basic-4.901465-23-20-21.bin', 0x3000))
+ch = [int(l.split('$')[1].split()[0], 16) for l in open(ROOT + '/basic/lre_a000.lbl') if l.split('=')[0].strip() == 'coldhook'][0]
+assert b4[0xD448 - 0xB000:0xD44B - 0xB000] == bytes([0x4C, 0xFF, 0xB3])
+b4[0xD448 - 0xB000:0xD44B - 0xB000] = bytes([0x4C, ch & 0xFF, ch >> 8])   # cold start -> graphics BASIC on
+put(1, 0xB000, bytes(b4))
+ed4 = bytearray(rd('edit-4-n.901447-29.bin', 0x800))
+al1, ab1 = attr(1)
+o = al1['chrout'] - 0xE000
+assert all(b == 0xAA for b in ed4[o:o + len(ab1)]), 'attr code: editor space not free'
+ed4[o:o + len(ab1)] = ab1
+edpatch(ed4, edsites(ED4), al1)
+r1 = open(ROOT + '/attr/rpt1.bin', 'rb').read()
+o = 0xE50E - 0xE000
+assert all(b == 0xAA for b in ed4[o:o + len(r1)]), 'key repeat: editor space not free'
+ed4[o:o + len(r1)] = r1
+rptpatch(ed4, 0xE4EB, 1)
+put(1, 0xE000, bytes(ed4))
+k4 = bytearray(rd('kernal-4.901465-22.bin', 0x1000))
+assert k4[0xFFC:0xFFE] == bytes([0x16, 0xFD])
+k4[0xFFC:0xFFE] = bytes([BOOT & 0xFF, BOOT >> 8])
+put(1, 0xF000, k4)
+
+# ---- both sets: LRE GDP driver at $E900 (must end before BOOT) ----
+drv = open(ROOT + '/driver/lredrv-e900.bin', 'rb').read()
+assert 0xE900 + len(drv) <= BOOT, 'driver overlaps BOOT'
+for s in (0, 1):
+    put(s, 0xE900, drv)
+
+# ---- both sets: BOOT (identical) ----
+for s in (0, 1):
+    put(s, BOOT, boot)
+
+open(sys.argv[1], 'wb').write(img)
+print('written', sys.argv[1], 'BOOT at $%04X (%d bytes)' % (BOOT, len(boot)))
