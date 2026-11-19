@@ -4,7 +4,7 @@ ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
 import sys,json
 B4=json.load(open(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), 'b4kw.json')))
 HRE=['INIT','MAP','PSPACE','PLOT','DPLOT','CHPLOT','CHRORI','CHRSIZ','LINTYP','CSCR','DISPLAY',
-     'IDPLOT','IPLOT','CURSOR','MODE','HCOPY','TSTP','TSTB','ICRCL','ARCUS','FONT','GFXBASIC','CAPS']
+     'IDPLOT','IPLOT','CURSOR','MODE','HCOPY','TSTP','TSTB','ICRCL','ARCUS','FONT','GFXBASIC','CAPS','DRIVE']
 TAB=[(k,0xDB+i) for i,k in enumerate(HRE)]+[(k,0x80+i) for i,k in enumerate(B4)]
 def tok(line):
     out=bytearray(); i=0; s=line.upper(); q=False; rem=False; data=False

@@ -65,6 +65,21 @@ def rptpatch(ed, a, set_):
 ED4 = dict(chrout=0xE202, pstore=0xE182, store=0xE606, **{'del': 0xE23F}, ins=0xE2D5, scroll=0xE369, cp40=0xE414, clr40=0xE430, cls=0xE068)
 ED2 = dict(chrout=0xE3D8, pstore=0xE35A, store=0xE6EA, **{'del': 0xE415}, ins=0xE4AB, scroll=0xE540, cp40=0xE5ED, clr40=0xE609, cls=0xE246)
 
+
+def dlbl(set_):
+    return {l.split('=')[0].strip(): int(l.split('$')[1].split()[0], 16)
+            for l in open(ROOT + '/disk/disk%d.lbl' % set_) if '$' in l}
+def dpatch(img, base, a, want, new):
+    o = a - base
+    assert bytes(img[o:o + len(want)]) == bytes(want), 'disk patch %04X: %s' % (a, bytes(img[o:o + len(want)]).hex())
+    img[o:o + len(new)] = bytes(new)
+def jsr(a): return [0x20, a & 0xFF, a >> 8]
+def jmp(a): return [0x4C, a & 0xFF, a >> 8]
+def kpatch(k, d, at_def, at_end, at_set, endchk):   # kernal LOAD/SAVE/VERIFY parameters
+    dpatch(k, 0xF000, at_def, [0xE8, 0x86, 0xD4], jsr(d['kdef']))
+    dpatch(k, 0xF000, at_end, jsr(endchk), jsr(d['kend']))
+    dpatch(k, 0xF000, at_set, [0x86, 0xD4] + jsr(endchk), jsr(d['kset']) + [0xEA, 0xEA])
+
 # ---- set 0: BASIC 2 + Basic Expand ----
 exp12 = rd('BASIC2expand-12k-auto.bin', 0x3000)       # $B000 Expand (+stub $BFF8), $C000 BASIC 2
 assert exp12[0x1000:] == rd('basic-2.901465-01-02.bin', 0x2000)
@@ -91,6 +106,16 @@ p2(0xC3A5, [0x20, 0x95, 0xC4], [0x20, ch2 & 0xFF, ch2 >> 8])   # main loop: toke
 p2(0xC3AE, [0x20, 0x95, 0xC4], [0x20, ch2 & 0xFF, ch2 >> 8])
 p2(0xC6FA, [0x20, 0x00, 0xC7], [0x20, xh & 0xFF, xh >> 8])     # EXECST: execute statement
 p2(0xC850, [0x4C, 0x00, 0xC7], [0x4C, xh & 0xFF, xh >> 8])     # IF ... THEN statement
+d0 = dlbl(0); db0 = open(ROOT + '/disk/disk0.bin', 'rb').read()
+assert all(b == 0 for b in e12[0xBC00 - 0xB000:0xBC00 - 0xB000 + len(db0)]), 'disk0: space not free'
+e12[0xBC00 - 0xB000:0xBC00 - 0xB000 + len(db0)] = db0
+for a in (0xB83F, 0xB863):                            # Basic Expand DSTATUS, DCOMMAND: unit 8 -> default
+    dpatch(e12, 0xB000, a, [0xA9, 0x08, 0x85, 0xD4], jsr(d0['beunit']) + [0xEA])
+dpatch(e12, 0xB000, 0xB9F2, [0xA9, 0x08, 0x85, 0xD4, 0x60], jmp(d0['bename']) + [0xEA, 0xEA])  # name parser: ",n"
+o = e12.find(b'APPEN\xc4'); assert o == 0xB343 - 0xB000, hex(o)  # Basic Expand keyword APPEND -> MERGE
+e = e12.index(0, o)
+tail = bytes(e12[o + 6:e])
+e12[o:e + 1] = b'MERG\xc5' + tail + b'\x00\x00'
 put(0, 0xB000, bytes(e12))
 ed2 = bytearray(rd('edit-2-n-auto.bin', 0x800))       # JMP $BFF8 after power-on message
 i = ed2.find(bytes([0x4C, 0xF8, 0xBF])); assert i > 0 and ed2.count(bytes([0x4C, 0xF8, 0xBF])) == 1
@@ -101,6 +126,7 @@ put(0, 0xE000, bytes(ed2))
 k2 = bytearray(rd('kernal-2.901465-03.bin', 0x1000))
 assert k2[0xFFC:0xFFE] == bytes([0xD1, 0xFC])
 k2[0xFFC:0xFFE] = bytes([BOOT & 0xFF, BOOT >> 8])
+kpatch(k2, d0, 0xF446, 0xF44F, 0xF455, 0xF50E)
 put(0, 0xF000, k2)
 
 # ---- set 1: BASIC 4 ----
@@ -111,6 +137,10 @@ b4 = bytearray(rd('basic-4.901465-23-20-21.bin', 0x3000))
 ch = [int(l.split('$')[1].split()[0], 16) for l in open(ROOT + '/basic/lre_a000.lbl') if l.split('=')[0].strip() == 'coldhook'][0]
 assert b4[0xD448 - 0xB000:0xD44B - 0xB000] == bytes([0x4C, 0xFF, 0xB3])
 b4[0xD448 - 0xB000:0xD44B - 0xB000] = bytes([0x4C, ch & 0xFF, ch >> 8])   # cold start -> graphics BASIC on
+d1 = dlbl(1)
+dpatch(b4, 0xB000, 0xDC80, [0xA2, 0x08, 0x86, 0xD4], jsr(d1['b4def']) + [0xEA])   # disk parser start
+dpatch(b4, 0xB000, 0xDD03, jmp(0xDE23), jmp(d1['b4end']))                        # disk parser end
+dpatch(b4, 0xB000, 0xD9AF, [0xA9, 0x08, 0x85, 0xD4], jsr(d1['dsu']) + [0xEA])     # DS$
 put(1, 0xB000, bytes(b4))
 ed4 = bytearray(rd('edit-4-n.901447-29.bin', 0x800))
 al1, ab1 = attr(1)
@@ -127,6 +157,10 @@ put(1, 0xE000, bytes(ed4))
 k4 = bytearray(rd('kernal-4.901465-22.bin', 0x1000))
 assert k4[0xFFC:0xFFE] == bytes([0x16, 0xFD])
 k4[0xFFC:0xFFE] = bytes([BOOT & 0xFF, BOOT >> 8])
+db1 = open(ROOT + '/disk/disk1.bin', 'rb').read()
+assert all(b == 0xAA for b in k4[0xFD60 - 0xF000:0xFD60 - 0xF000 + len(db1)]), 'disk1: space not free'
+k4[0xFD60 - 0xF000:0xFD60 - 0xF000 + len(db1)] = db1
+kpatch(k4, d1, 0xF485, 0xF48E, 0xF494, 0xF54D)
 put(1, 0xF000, k4)
 
 # ---- both sets: LRE GDP driver at $E900 (must end before BOOT) ----

@@ -22,7 +22,7 @@ gfxbasic
 !if * > $a019 { !error "init too long" }
 
 *= $a058
-        !word font-1, gfxbasic-1, caps-1  ; dispatch entries for tokens $EF, $F0, $F1
+        !word font-1, gfxbasic-1, caps-1, BDRIVE-1  ; tokens $EF-$F2 (DRIVE: relocated from basic/, -DBDRIVE=)
 getarg  jsr CHRGOT
         beq ++
         cmp #"("
@@ -104,8 +104,8 @@ crswitch
         jmp $a19a
 ; power on (editor JMP after the start message): Basic Expand + graphics BASIC
 coldhook
-        jsr EXPINI
+        jsr DINIT               ; default unit/drive reset, then Basic Expand init (disk/disk.asm)
         jsr $a000
         jmp READY
-!if * > $a151 { !error "hooks overlap the tokenizer" }
+!if * > $a10a { !error "hooks overlap the attribute scroll code at $A10A" }
 !warn "hooks end ", *

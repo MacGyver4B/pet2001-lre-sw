@@ -13,7 +13,8 @@ MAP = {0xB3FF:0xC389, 0xB5A3:0xC52C, 0xB74A:0xC6C4, 0xB77C:0xC6F7, 0xB8F6:0xC873
        0xCD0D:0xDAE3, 0xCDD1:0xDBA7, 0xCF83:0xDCD9, 0xD14B:0xDEA1, 0xD399:0xE0F9,
        0xF2E0:0xF2AC, 0xF563:0xF524,                      # kernal CLOSE / OPEN (LA in $D2)
        0xB000:0xC000, 0xB001:0xC001, 0xB406:0xC392, 0xB425:0xC3B1}
-CODE = [(0xA000, 0xA02A), (0xA0BE, 0xA7ED), (0xA916, 0xACDB)]
+L4 = {l.split('=')[0].strip(): int(l.split('$')[1].split()[0], 16) for l in open(ROOT + '/basic/lre_a000.lbl') if '$' in l}
+CODE = [(0xA000, 0xA02A), (0xA0BE, 0xA7ED), (0xA916, 0xACDB), (L4['b_drive'], L4['b_drive_end'])]
 m = MPU()
 for i, b in enumerate(r): m.memory[B + i] = b
 dis = Disassembler(m); n_rel = 0; left = []
@@ -43,6 +44,6 @@ x = open(ROOT + '/ext2/ext2.bin', 'rb').read()                 # image from $A00
 put(0xA000, x[:0xA019 - 0xA000])
 put(0xA058, x[0xA058 - 0xA000:lbl['coldhook'] + 9 - 0xA000])
 put(0xA019, [0xAA] * (0xA02A - 0xA019))  # (init + GFXBASIC end before $A019)           # BASIC 4 RESTCHR etc. unused
-put(0xAF77, [0xFF] * 6)                           # BASIC 4 coldhook unused
+put(L4['coldhook'], [0xFF] * 11)                   # BASIC 4 coldhook unused
 open(sys.argv[1], 'wb').write(r)
 print('relocated %d references; xhook $%04X crhook $%04X coldhook $%04X' % (n_rel, lbl['xhook'], lbl['crhook'], lbl['coldhook']))

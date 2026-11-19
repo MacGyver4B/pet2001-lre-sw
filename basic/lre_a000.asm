@@ -88,6 +88,8 @@ GDP_MODE  = $03b0             ; HSG $AF00 mode register
 GDP_DATA  = $03b1             ; HSG $AF20 image byte (read)
 CURATTR   = $03bd             ; editor: current font bank
 GFLAG     = $03bf             ; 0 = text shown, 1 = graphics shown
+DUNIT     = $03c0             ; default unit (0 = not set), see disk/disk.asm
+DDRV      = $03c1             ; default drive
 
 ; LRE hardware
 ATTRRAM   = $8800             ; attribute RAM $8800-$8BE7
@@ -213,6 +215,7 @@ dispatch
         !word b_font-1
         !word b_gfxbasic-1
         !word b_caps-1
+        !word b_drive-1    ; LRE: token $F2
 
 ;================================================================ LRE additions (were the keyword table)
 ; optional byte argument: none / n / (n) -> X (X unchanged without argument)
@@ -272,7 +275,7 @@ la0b5
 ; GFXBASIC    switch the graphics BASIC off (SYS 40960 switches it on again)
 b_gfxbasic
         jmp gfxbasic_off   ; LRE
-        !byte $00, $00                                       ; a0bc ..
+!if * != $a0be { !error "LRE additions must end at $A0BE" }
 
 ; CHRGET wedge: redirects the BASIC main loop and the statement fetch
 chrget_wedge
@@ -1852,30 +1855,67 @@ keywords
         !text "LINTY",'P'|$80, "CSC",'R'|$80, "DISPLA",'Y'|$80, "IDPLO",'T'|$80
         !text "IPLO",'T'|$80, "CURSO",'R'|$80, "MOD",'E'|$80, "HCOP",'Y'|$80
         !text "TST",'P'|$80, "TST",'B'|$80, "ICRC",'L'|$80, "ARCU",'S'|$80
-        !text "FON",'T'|$80, "GFXBASI",'C'|$80, "CAP",'S'|$80
+        !text "FON",'T'|$80, "GFXBASI",'C'|$80, "CAP",'S'|$80, "DRIV",'E'|$80 ; LRE
         !byte $01                 ; end of table
 coldhook
+        lda #0             ; LRE: default unit not set, drive 0
+        sta DUNIT
+        sta DDRV
         jsr gfxbasic_on    ; LRE: BASIC 4 cold start $D448 JMP $B3FF -> here
         jmp READY          ; LRE
 
+b_drive
+; DRIVE        show the default unit and drive, e.g. "8,0"
+; DRIVE u      default unit u, drive 0
+; DRIVE u,d    default unit u, drive d (0/1)
+; used by LOAD/SAVE/VERIFY without unit and by the disk commands (disk/disk.asm)
+        jsr CHRGOT
+        beq drv_show
+        jsr GETBYT
+        cpx #4
+        bcc drv_err
+        stx DUNIT
+        ldx #0
+        stx DDRV
+        jsr CHRGOT
+        cmp #','
+        bne drv_ret
+        jsr CHRGET
+        jsr GETBYT
+        cpx #2
+        bcs drv_err
+        stx DDRV
+drv_ret rts
+drv_err jmp SNERR
+drv_show
+        lda DUNIT
+        bne +
+        lda #8
++       ldx #'0'-1
+        sec
+-       inx
+        sbc #10
+        bcs -
+        adc #'0'+10
+        pha
+        txa
+        cmp #'0'
+        beq +
+        jsr CHROUT
++       pla
+        jsr CHROUT
+        lda #','
+        jsr CHROUT
+        lda DDRV
+        ora #'0'
+        jsr CHROUT
+        lda #$0d
+        jmp CHROUT
+b_drive_end
+
 ; free
 free_af
-        !byte $00, $ff, $ff, $ff, $ff, $ff, $ff, $ff         ; af7d ........
-        !byte $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff         ; af85 ........
-        !byte $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff         ; af8d ........
-        !byte $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff         ; af95 ........
-        !byte $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff         ; af9d ........
-        !byte $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff         ; afa5 ........
-        !byte $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff         ; afad ........
-        !byte $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff         ; afb5 ........
-        !byte $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff         ; afbd ........
-        !byte $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff         ; afc5 ........
-        !byte $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff         ; afcd ........
-        !byte $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff         ; afd5 ........
-        !byte $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff         ; afdd ........
-        !byte $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff         ; afe5 ........
-        !byte $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff         ; afed ........
-        !byte $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff         ; aff5 ........
-        !byte $ff                                            ; affd .
+        !fill $affe-*, $ff
+             ; affd .
 chksum
         !byte $be, $d7                                       ; affe ..
