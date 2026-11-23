@@ -18,7 +18,7 @@ Emulation: Fork `VICE-LRE` (Branch `lre`).
 | `tools/` | BASIC-Tokenizer, Werkzeuge für den BASIC-2-Port |
 | `test/`, `demo/` | Testprogramme und Demos (Quelltexte) |
 | `vice/` | VICE-Patch, Workflow, Add-on mit Startdateien |
-| `dist/` | fertige `lre-card.bin`, `lre-char-demo.bin`, Add-on-Zip |
+| `dist/` | fertige `lre-card.bin` (Grafiktastatur), `lre-card-b.bin` (Business-Tastatur), `lre-char-demo.bin`, Add-on-Zip |
 | `docs/` | GAL-Gleichungen |
 
 ## Bauen
@@ -27,7 +27,9 @@ Benötigt `acme` und Python 3 mit `py65`.
 
     ./build.sh
 
-erzeugt `dist/lre-card.bin` (27512, Satz 0 = BASIC 2, Satz 1 = BASIC 4) und gibt die CRC aus.
+erzeugt `dist/lre-card.bin` (Grafiktastatur) und `dist/lre-card-b.bin` (Business-Tastatur), je ein 27512 mit Satz 0 = BASIC 2 und Satz 1 = BASIC 4, und gibt die CRCs aus.
+
+Die Business-Variante baut auf den unveränderten Original-Editoren 901474-01 (BASIC 2) und 901474-02 (BASIC 4) auf; `build_card.py` prüft deren MD5 und jede Patchstelle Byte für Byte. Unterschiede zur Grafik-Variante: Tastaturtabelle und -abfrage der Business-Editoren; unter BASIC 4 gilt die eigene REPEAT-Taste des Business-Editors, unter BASIC 2 die Dauerwiederholung wie in der Grafik-Variante. Attribute, Scrollen, DRIVE und alle übrigen Erweiterungen sind identisch.
 Aktueller Stand: **CCDA18BE**.
 
 Der Zeichensatz-Generator `rom/build_char3.py` braucht zusätzlich die Repos PET-FunFonts und

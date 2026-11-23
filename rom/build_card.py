@@ -1,10 +1,12 @@
 """Build the 27512 image of the PET 2001 LRE CPU card.
 set 0 = image $0000-$7FFF (BASIC 2), set 1 = $8000-$FFFF (BASIC 4)
 CPU address A maps to image offset set*$8000 + (A - $8000).
-usage: python3 build_card.py out.bin"""
+usage: python3 build_card.py out.bin [n|b]
+  n = graphics keyboard (editors 901447-24 auto, 901447-29), default
+  b = business keyboard (editors 901474-01, 901474-02); BASIC 4 keeps its own REPEAT key"""
 import os as _os
 ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
-import sys, os
+import sys, os, hashlib
 
 R = _os.path.join(ROOT, 'roms')
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -17,6 +19,8 @@ def rd(name, size=None):
     return b
 
 
+KB = sys.argv[2] if len(sys.argv) > 2 else 'n'
+assert KB in ('n', 'b')
 img = bytearray(b'\xff' * 0x10000)
 
 
@@ -56,11 +60,11 @@ def edsites(base):   # addresses differ between the editors, the code is the sam
             (b['cp40'], [0xB1, 0xC4, 0x91, 0xC7, 0x88, 0x10, 0xF9], 'cp40', 'S'),
             (b['clr40'], [0xA0, 0x27, 0xA9, 0x20, 0x91, 0xC4, 0x88, 0x10, 0xFB], 'clr40', 'S'),
             (b['cls'], [0xA9, 0x20, 0x9D, 0x00, 0x80, 0x9D, 0x00, 0x81, 0x9D, 0x00, 0x82, 0x9D, 0x00, 0x83, 0xCA, 0xD0, 0xF1], 'cls', 'S')]
-def rptpatch(ed, a, set_):
+def rptpatch(ed, a, name, br=0x1C):
     """key repeat: CMP $97:BEQ out -> JMP rpt:NOP"""
-    t = [int(l.split('$')[1].split()[0], 16) for l in open(ROOT + '/attr/rpt%d.lbl' % set_) if l.split('=')[0].strip() == 'rpt'][0]
+    t = [int(l.split('$')[1].split()[0], 16) for l in open(ROOT + '/attr/%s.lbl' % name) if l.split('=')[0].strip() == 'rpt'][0]
     o = a - 0xE000
-    assert bytes(ed[o:o + 4]) == bytes([0xC5, 0x97, 0xF0, 0x1C]), '%04X' % a
+    assert bytes(ed[o:o + 4]) == bytes([0xC5, 0x97, 0xF0, br]), '%04X' % a
     ed[o:o + 4] = bytes([0x4C, t & 0xFF, t >> 8, 0xEA])
 ED4 = dict(chrout=0xE202, pstore=0xE182, store=0xE606, **{'del': 0xE23F}, ins=0xE2D5, scroll=0xE369, cp40=0xE414, clr40=0xE430, cls=0xE068)
 ED2 = dict(chrout=0xE3D8, pstore=0xE35A, store=0xE6EA, **{'del': 0xE415}, ins=0xE4AB, scroll=0xE540, cp40=0xE5ED, clr40=0xE609, cls=0xE246)
@@ -92,7 +96,8 @@ for a0, a1, free in ((_al['scroll'], _al['scrend'], False), (_al['chrout'], _al[
     if free:
         assert all(b in (0xAA, 0xFF) for b in a2[a0 - 0xA000:a1 - 0xA000]), 'attr overlaps at %04X' % a0
     a2[a0 - 0xA000:a1 - 0xA000] = _ab[a0 - _al['scroll']:a1 - _al['scroll']]
-_r0 = open(ROOT + '/attr/rpt0.bin', 'rb').read()               # key repeat at $AE90
+RPT0 = 'rpt0' if KB == 'n' else 'rpt0b'
+_r0 = open(ROOT + '/attr/%s.bin' % RPT0, 'rb').read()               # key repeat at $AE90
 assert all(b in (0xAA, 0xFF) for b in a2[0xAE90 - 0xA000:0xAE90 - 0xA000 + len(_r0)]), 'key repeat overlaps'
 a2[0xAE90 - 0xA000:0xAE90 - 0xA000 + len(_r0)] = _r0
 put(0, 0xA000, bytes(a2))
@@ -117,11 +122,19 @@ e = e12.index(0, o)
 tail = bytes(e12[o + 6:e])
 e12[o:e + 1] = b'MERG\xc5' + tail + b'\x00\x00'
 put(0, 0xB000, bytes(e12))
-ed2 = bytearray(rd('edit-2-n-auto.bin', 0x800))       # JMP $BFF8 after power-on message
-i = ed2.find(bytes([0x4C, 0xF8, 0xBF])); assert i > 0 and ed2.count(bytes([0x4C, 0xF8, 0xBF])) == 1
+if KB == 'n':
+    ed2 = bytearray(rd('edit-2-n-auto.bin', 0x800))   # JMP $BFF8 after power-on message
+    i = ed2.find(bytes([0x4C, 0xF8, 0xBF])); assert i > 0 and ed2.count(bytes([0x4C, 0xF8, 0xBF])) == 1
+else:
+    ed2 = bytearray(rd('edit-2-b.901474-01.bin', 0x800))
+    assert hashlib.md5(ed2).hexdigest() == '7f87889ca7ee2537f0c1993d35d0fb18', 'edit-2-b: not the original 901474-01'
+    i = 0x1B4; assert ed2[i:i + 3] == bytes([0x4C, 0x89, 0xC3])   # JMP READY after power-on message
 ed2[i + 1:i + 3] = bytes([x2['coldhook'] & 0xFF, x2['coldhook'] >> 8])   # -> Basic Expand + graphics BASIC
 edpatch(ed2, edsites(ED2), attr(0)[0])
-rptpatch(ed2, 0xE6C4, 0)
+if KB == 'n':
+    rptpatch(ed2, 0xE6C4, 'rpt0')
+else:
+    rptpatch(ed2, 0xE6B6, 'rpt0b', 0x2A)
 put(0, 0xE000, bytes(ed2))
 k2 = bytearray(rd('kernal-2.901465-03.bin', 0x1000))
 assert k2[0xFFC:0xFFE] == bytes([0xD1, 0xFC])
@@ -142,17 +155,22 @@ dpatch(b4, 0xB000, 0xDC80, [0xA2, 0x08, 0x86, 0xD4], jsr(d1['b4def']) + [0xEA]) 
 dpatch(b4, 0xB000, 0xDD03, jmp(0xDE23), jmp(d1['b4end']))                        # disk parser end
 dpatch(b4, 0xB000, 0xD9AF, [0xA9, 0x08, 0x85, 0xD4], jsr(d1['dsu']) + [0xEA])     # DS$
 put(1, 0xB000, bytes(b4))
-ed4 = bytearray(rd('edit-4-n.901447-29.bin', 0x800))
+ed4 = bytearray(rd('edit-4-n.901447-29.bin' if KB == 'n' else 'edit-4-b-noCRTC.901474-02.bin', 0x800))
+if KB == 'b':
+    assert hashlib.md5(ed4).hexdigest() == 'a09d11163a708b8dea90f1c5df33dca0', 'edit-4-b: not the original 901474-02'
 al1, ab1 = attr(1)
 o = al1['chrout'] - 0xE000
 assert all(b == 0xAA for b in ed4[o:o + len(ab1)]), 'attr code: editor space not free'
 ed4[o:o + len(ab1)] = ab1
 edpatch(ed4, edsites(ED4), al1)
-r1 = open(ROOT + '/attr/rpt1.bin', 'rb').read()
-o = 0xE50E - 0xE000
-assert all(b == 0xAA for b in ed4[o:o + len(r1)]), 'key repeat: editor space not free'
-ed4[o:o + len(r1)] = r1
-rptpatch(ed4, 0xE4EB, 1)
+if KB == 'n':
+    r1 = open(ROOT + '/attr/rpt1.bin', 'rb').read()
+    o = 0xE50E - 0xE000
+    assert all(b == 0xAA for b in ed4[o:o + len(r1)]), 'key repeat: editor space not free'
+    ed4[o:o + len(r1)] = r1
+    rptpatch(ed4, 0xE4EB, 'rpt1')
+else:                                                 # business editor: own REPEAT key ($E4F9 CMP $97:BNE)
+    assert bytes(ed4[0xE4F9 - 0xE000:0xE4FD - 0xE000]) == bytes([0xC5, 0x97, 0xD0, 0x16])
 put(1, 0xE000, bytes(ed4))
 k4 = bytearray(rd('kernal-4.901465-22.bin', 0x1000))
 assert k4[0xFFC:0xFFE] == bytes([0x16, 0xFD])
