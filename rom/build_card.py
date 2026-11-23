@@ -3,7 +3,8 @@ set 0 = image $0000-$7FFF (BASIC 2), set 1 = $8000-$FFFF (BASIC 4)
 CPU address A maps to image offset set*$8000 + (A - $8000).
 usage: python3 build_card.py out.bin [n|b]
   n = graphics keyboard (editors 901447-24 auto, 901447-29), default
-  b = business keyboard (editors 901474-01, 901474-02); BASIC 4 keeps its own REPEAT key"""
+  b = business keyboard (editors 901474-01, 901474-02) + attr/bkey.asm: key repeat,
+      REPEAT = character set, SHIFT+REPEAT = text/graphics, CHR$(8)/CHR$(9) lock/unlock"""
 import os as _os
 ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
 import sys, os, hashlib
@@ -66,6 +67,20 @@ def rptpatch(ed, a, name, br=0x1C):
     o = a - 0xE000
     assert bytes(ed[o:o + 4]) == bytes([0xC5, 0x97, 0xF0, br]), '%04X' % a
     ed[o:o + 4] = bytes([0x4C, t & 0xFF, t >> 8, 0xEA])
+def blbl(set_):
+    return {l.split('=')[0].strip(): int(l.split('$')[1].split()[0], 16)
+            for l in open(ROOT + '/attr/bkey%d.lbl' % set_) if '$' in l}
+def bpatch(ed, bl, at_key, at_init, at_chr, want_key, al):
+    """business editor: key scan end -> bkey, editor init -> binit, CHROUT -> bchr (then attr chrout)"""
+    o = at_key - 0xE000
+    assert bytes(ed[o:o + len(want_key)]) == bytes(want_key), 'bkey %04X' % at_key
+    ed[o:o + len(want_key)] = bytes(jmp(bl['bkey']) + [0xEA] * (len(want_key) - 3))
+    o = at_init - 0xE000
+    assert bytes(ed[o:o + 5]) == bytes([0xA9, 0x0E, 0x8D, 0x4C, 0xE8]), 'binit %04X' % at_init
+    ed[o:o + 5] = bytes(jsr(bl['binit']) + [0xEA, 0xEA])
+    o = at_chr - 0xE000
+    assert bytes(ed[o:o + 3]) == bytes(jmp(al['chrout'])), 'bchr %04X' % at_chr
+    ed[o:o + 3] = bytes(jmp(bl['bchr']))
 ED4 = dict(chrout=0xE202, pstore=0xE182, store=0xE606, **{'del': 0xE23F}, ins=0xE2D5, scroll=0xE369, cp40=0xE414, clr40=0xE430, cls=0xE068)
 ED2 = dict(chrout=0xE3D8, pstore=0xE35A, store=0xE6EA, **{'del': 0xE415}, ins=0xE4AB, scroll=0xE540, cp40=0xE5ED, clr40=0xE609, cls=0xE246)
 
@@ -96,10 +111,10 @@ for a0, a1, free in ((_al['scroll'], _al['scrend'], False), (_al['chrout'], _al[
     if free:
         assert all(b in (0xAA, 0xFF) for b in a2[a0 - 0xA000:a1 - 0xA000]), 'attr overlaps at %04X' % a0
     a2[a0 - 0xA000:a1 - 0xA000] = _ab[a0 - _al['scroll']:a1 - _al['scroll']]
-RPT0 = 'rpt0' if KB == 'n' else 'rpt0b'
-_r0 = open(ROOT + '/attr/%s.bin' % RPT0, 'rb').read()               # key repeat at $AE90
-assert all(b in (0xAA, 0xFF) for b in a2[0xAE90 - 0xA000:0xAE90 - 0xA000 + len(_r0)]), 'key repeat overlaps'
-a2[0xAE90 - 0xA000:0xAE90 - 0xA000 + len(_r0)] = _r0
+if KB == 'n':                                         # key repeat at $AE90 (business: in bkey, see below)
+    _r0 = open(ROOT + '/attr/rpt0.bin', 'rb').read()
+    assert all(b in (0xAA, 0xFF) for b in a2[0xAE90 - 0xA000:0xAE90 - 0xA000 + len(_r0)]), 'key repeat overlaps'
+    a2[0xAE90 - 0xA000:0xAE90 - 0xA000 + len(_r0)] = _r0
 put(0, 0xA000, bytes(a2))
 e12 = bytearray(exp12)
 def p2(a, want, new):                                 # patch BASIC 2 ($C000-$DFFF in exp12 at +$1000)
@@ -121,6 +136,10 @@ o = e12.find(b'APPEN\xc4'); assert o == 0xB343 - 0xB000, hex(o)  # Basic Expand 
 e = e12.index(0, o)
 tail = bytes(e12[o + 6:e])
 e12[o:e + 1] = b'MERG\xc5' + tail + b'\x00\x00'
+if KB == 'b':                                         # business extras (attr/bkey.asm) in free Basic Expand space
+    bk0 = open(ROOT + '/attr/bkey0.bin', 'rb').read(); bl0 = blbl(0)
+    assert all(b == 0 for b in e12[0xBE00 - 0xB000:0xBE00 - 0xB000 + len(bk0)]), 'bkey0: space not free'
+    e12[0xBE00 - 0xB000:0xBE00 - 0xB000 + len(bk0)] = bk0
 put(0, 0xB000, bytes(e12))
 if KB == 'n':
     ed2 = bytearray(rd('edit-2-n-auto.bin', 0x800))   # JMP $BFF8 after power-on message
@@ -134,7 +153,7 @@ edpatch(ed2, edsites(ED2), attr(0)[0])
 if KB == 'n':
     rptpatch(ed2, 0xE6C4, 'rpt0')
 else:
-    rptpatch(ed2, 0xE6B6, 'rpt0b', 0x2A)
+    bpatch(ed2, bl0, 0xE6B6, 0xE220, ED2['chrout'], [0xC5, 0x97, 0xF0, 0x2A], attr(0)[0])
 put(0, 0xE000, bytes(ed2))
 k2 = bytearray(rd('kernal-2.901465-03.bin', 0x1000))
 assert k2[0xFFC:0xFFE] == bytes([0xD1, 0xFC])
@@ -169,12 +188,17 @@ if KB == 'n':
     assert all(b == 0xAA for b in ed4[o:o + len(r1)]), 'key repeat: editor space not free'
     ed4[o:o + len(r1)] = r1
     rptpatch(ed4, 0xE4EB, 'rpt1')
-else:                                                 # business editor: own REPEAT key ($E4F9 CMP $97:BNE)
-    assert bytes(ed4[0xE4F9 - 0xE000:0xE4FD - 0xE000]) == bytes([0xC5, 0x97, 0xD0, 0x16])
+else:                                                 # business extras instead of the REPEAT-key logic
+    bl1 = blbl(1)
+    bpatch(ed4, bl1, 0xE4F7, 0xE042, ED4['chrout'], [0xA5, 0xA6, 0xC5, 0x97, 0xD0, 0x16], al1)
 put(1, 0xE000, bytes(ed4))
 k4 = bytearray(rd('kernal-4.901465-22.bin', 0x1000))
 assert k4[0xFFC:0xFFE] == bytes([0x16, 0xFD])
 k4[0xFFC:0xFFE] = bytes([BOOT & 0xFF, BOOT >> 8])
+if KB == 'b':
+    bk1 = open(ROOT + '/attr/bkey1.bin', 'rb').read()
+    assert all(b == 0xAA for b in k4[0xFE80 - 0xF000:0xFE80 - 0xF000 + len(bk1)]), 'bkey1: space not free'
+    k4[0xFE80 - 0xF000:0xFE80 - 0xF000 + len(bk1)] = bk1
 db1 = open(ROOT + '/disk/disk1.bin', 'rb').read()
 assert all(b == 0xAA for b in k4[0xFD60 - 0xF000:0xFD60 - 0xF000 + len(db1)]), 'disk1: space not free'
 k4[0xFD60 - 0xF000:0xFD60 - 0xF000 + len(db1)] = db1

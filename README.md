@@ -29,7 +29,15 @@ Benötigt `acme` und Python 3 mit `py65`.
 
 erzeugt `dist/lre-card.bin` (Grafiktastatur) und `dist/lre-card-b.bin` (Business-Tastatur), je ein 27512 mit Satz 0 = BASIC 2 und Satz 1 = BASIC 4, und gibt die CRCs aus.
 
-Die Business-Variante baut auf den unveränderten Original-Editoren 901474-01 (BASIC 2) und 901474-02 (BASIC 4) auf; `build_card.py` prüft deren MD5 und jede Patchstelle Byte für Byte. Unterschiede zur Grafik-Variante: Tastaturtabelle und -abfrage der Business-Editoren; unter BASIC 4 gilt die eigene REPEAT-Taste des Business-Editors, unter BASIC 2 die Dauerwiederholung wie in der Grafik-Variante. Attribute, Scrollen, DRIVE und alle übrigen Erweiterungen sind identisch.
+Die Business-Variante baut auf den unveränderten Original-Editoren 901474-01 (BASIC 2) und 901474-02 (BASIC 4) auf; `build_card.py` prüft deren MD5 und jede Patchstelle Byte für Byte. Unterschiede zur Grafik-Variante (`attr/bkey.asm`):
+
+- Dauerwiederholung ohne zweite Taste in beiden Sätzen (wie in der Grafik-Variante),
+- **REPEAT** schaltet den Zeichensatz um (Groß/Klein ↔ Groß/Grafik),
+- **SHIFT+REPEAT** schaltet die Anzeige um (Text ↔ 320×200-Grafik, wie TEXT/GRAPHIC),
+- `PRINT CHR$(8)` sperrt beide Umschaltungen, `PRINT CHR$(9)` gibt sie frei (wie SHIFT+C= am C64); beim Start sind sie frei,
+- Startzustand wie beim Original-Business-PET: Groß/Kleinschrift.
+
+Attribute, Scrollen, DRIVE und alle übrigen Erweiterungen sind identisch.
 Aktueller Stand: **CCDA18BE**.
 
 Der Zeichensatz-Generator `rom/build_char3.py` braucht zusätzlich die Repos PET-FunFonts und
