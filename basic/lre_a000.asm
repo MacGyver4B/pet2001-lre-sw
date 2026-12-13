@@ -1861,6 +1861,7 @@ coldhook
         lda #0             ; LRE: default unit not set, drive 0
         sta DUNIT
         sta DDRV
+        sta $03d4          ; LRE: wedge RUNQ (wedge/wedge.asm)
         jsr gfxbasic_on    ; LRE: BASIC 4 cold start $D448 JMP $B3FF -> here
         jmp READY          ; LRE
 

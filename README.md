@@ -12,6 +12,7 @@ Emulation: Fork `VICE-LRE` (Branch `lre`).
 | `basic/` | Grafik-BASIC $A000–$AFFF für BASIC 4, kommentierter Quelltext `lre_a000.asm` (HSG/HRE 324993-02 + LRE) |
 | `ext2/` | dasselbe Grafik-BASIC für BASIC 2 (Relokation + Hooks) |
 | `disk/` | Standardgerät/-laufwerk (DRIVE), LOAD/SAVE ohne Gerät, BASIC-4- und Basic-Expand-Hooks |
+| `wedge/` | DOS-Wedge-Kurzbefehle im Direktmodus (`@ > ! @$ / ↑ #`), beide Sätze |
 | `attr/` | Editor-Erweiterungen: Schrift pro Zeichen (C64-Farbcodes), Tastenwiederholung |
 | `rom/` | Boot-Code, Zusammenbau von `lre-card.bin`, Zeichen-EPROM-Generator |
 | `roms/` | benötigte Original-ROMs von Commodore |
@@ -38,10 +39,28 @@ Die Business-Variante baut auf den unveränderten Original-Editoren 901474-01 (B
 - Startzustand wie beim Original-Business-PET: Groß/Kleinschrift.
 
 Attribute, Scrollen, DRIVE und alle übrigen Erweiterungen sind identisch.
-Aktueller Stand: **CCDA18BE**.
+Aktueller Stand: **74251971** (Grafiktastatur), **343E08EE** (Business).
 
 Der Zeichensatz-Generator `rom/build_char3.py` braucht zusätzlich die Repos PET-FunFonts und
 SemiGraphicGen (Pfade über `FUNFONTS`, `SEMIGFX`).
+
+## DOS-Wedge-Kurzbefehle (beide Sätze, nur Direktmodus, am Zeilenanfang)
+
+Schreibweise wie die CBM DOS Wedge von petsd.net, eingebaut statt nachgeladen, mit
+demselben Standardgerät wie DRIVE, `,u` und `Uu`:
+
+| Befehl | Wirkung |
+|---|---|
+| `@` oder `>` | Fehlerkanal des Standardgeräts anzeigen |
+| `@befehl`, `>befehl` | DOS-Befehl senden, still (`@S:name`, `@V`, `@I`, `@N:name,id` …) |
+| `!` / `!befehl` | wie `@`, nach dem Befehl wird der Fehlerkanal angezeigt |
+| `@$`, `@$muster`, `@$1:muster` | Inhaltsverzeichnis mit Muster; Leertaste hält an, STOP bricht ab |
+| `/name` | laden (Satz 0 `LOAD"name`, Satz 1 `DLOAD"name`) |
+| `↑name` | laden und starten (Satz 0 `DRUN`, Satz 1 `DLOAD` + `RUN`; bei Ladefehler kein RUN) |
+| `#n` / `#` | Standardgerät setzen (4–30) / anzeigen |
+
+`%` bleibt frei (bei anderen Wedges „absolut laden“). Unter BASIC 2 hängt `↑` bzw. `/` mit
+einem nicht vorhandenen Namen wie ein normales LOAD – STOP drücken.
 
 ## Danke
 

@@ -88,6 +88,9 @@ ED2 = dict(chrout=0xE3D8, pstore=0xE35A, store=0xE6EA, **{'del': 0xE415}, ins=0x
 def dlbl(set_):
     return {l.split('=')[0].strip(): int(l.split('$')[1].split()[0], 16)
             for l in open(ROOT + '/disk/disk%d.lbl' % set_) if '$' in l}
+def wlbl(set_):
+    return {l.split('=')[0].strip(): int(l.split('$')[1].split()[0], 16)
+            for l in open(ROOT + '/wedge/wedge%d.lbl' % set_) if '$' in l}
 def dpatch(img, base, a, want, new):
     o = a - base
     assert bytes(img[o:o + len(want)]) == bytes(want), 'disk patch %04X: %s' % (a, bytes(img[o:o + len(want)]).hex())
@@ -129,6 +132,11 @@ p2(0xC850, [0x4C, 0x00, 0xC7], [0x4C, xh & 0xFF, xh >> 8])     # IF ... THEN sta
 d0 = dlbl(0); db0 = open(ROOT + '/disk/disk0.bin', 'rb').read()
 assert all(b == 0 for b in e12[0xBC00 - 0xB000:0xBC00 - 0xB000 + len(db0)]), 'disk0: space not free'
 e12[0xBC00 - 0xB000:0xBC00 - 0xB000 + len(db0)] = db0
+w0 = wlbl(0); wb0 = open(ROOT + '/wedge/wedge0.bin', 'rb').read()   # DOS wedge short commands (wedge/)
+assert w0['partb'] == 0xBA12 and len(wb0) == w0['partaend'] - 0xBA12
+assert all(b == 0 for b in e12[0xBA12 - 0xB000:0xBA12 - 0xB000 + len(wb0)]), 'wedge0: space not free'
+e12[0xBA12 - 0xB000:0xBA12 - 0xB000 + len(wb0)] = wb0
+p2(0xC392, jsr(0xC46F), jsr(w0['wedge']))             # main loop: INLIN through the wedge
 for a in (0xB83F, 0xB863):                            # Basic Expand DSTATUS, DCOMMAND: unit 8 -> default
     dpatch(e12, 0xB000, a, [0xA9, 0x08, 0x85, 0xD4], jsr(d0['beunit']) + [0xEA])
 dpatch(e12, 0xB000, 0xB9F2, [0xA9, 0x08, 0x85, 0xD4, 0x60], jmp(d0['bename']) + [0xEA, 0xEA])  # name parser: ",n"
@@ -164,7 +172,12 @@ put(0, 0xF000, k2)
 # ---- set 1: BASIC 4 ----
 lre_a = ROOT + '/basic/lre-a000.bin'
 if os.path.exists(lre_a):
-    put(1, 0xA000, open(lre_a, 'rb').read())        # patched 324993 (needs driver at $E900)
+    a1 = bytearray(open(lre_a, 'rb').read())        # patched 324993 (needs driver at $E900)
+    w1 = wlbl(1); wb1 = open(ROOT + '/wedge/wedge1.bin', 'rb').read()   # DOS wedge part B at $AD59
+    _wb = wb1[:w1['partbend'] - w1['partb']]
+    assert w1['partb'] == 0xAD59 and all(b in (0xAA, 0xFF) for b in a1[0xAD59 - 0xA000:0xAD59 - 0xA000 + len(_wb)]), 'wedge1 B: space not free'
+    a1[0xAD59 - 0xA000:0xAD59 - 0xA000 + len(_wb)] = _wb
+    put(1, 0xA000, bytes(a1))
 b4 = bytearray(rd('basic-4.901465-23-20-21.bin', 0x3000))
 ch = [int(l.split('$')[1].split()[0], 16) for l in open(ROOT + '/basic/lre_a000.lbl') if l.split('=')[0].strip() == 'coldhook'][0]
 assert b4[0xD448 - 0xB000:0xD44B - 0xB000] == bytes([0x4C, 0xFF, 0xB3])
@@ -173,6 +186,11 @@ d1 = dlbl(1)
 dpatch(b4, 0xB000, 0xDC80, [0xA2, 0x08, 0x86, 0xD4], jsr(d1['b4def']) + [0xEA])   # disk parser start
 dpatch(b4, 0xB000, 0xDD03, jmp(0xDE23), jmp(d1['b4end']))                        # disk parser end
 dpatch(b4, 0xB000, 0xD9AF, [0xA9, 0x08, 0x85, 0xD4], jsr(d1['dsu']) + [0xEA])     # DS$
+w1 = wlbl(1); wb1 = open(ROOT + '/wedge/wedge1.bin', 'rb').read()   # DOS wedge: part A $DEC2 here, part B $AD59 below
+_wa = wb1[w1['parta'] - w1['partb']:w1['partaend'] - w1['partb']]
+assert w1['parta'] == 0xDEC2 and all(b == 0xAA for b in b4[0xDEC2 - 0xB000:0xDEC2 - 0xB000 + len(_wa)]), 'wedge1 A: space not free'
+b4[0xDEC2 - 0xB000:0xDEC2 - 0xB000 + len(_wa)] = _wa
+dpatch(b4, 0xB000, 0xB406, jsr(0xB4E2), jsr(w1['wedge']))                        # main loop: INLIN through the wedge
 put(1, 0xB000, bytes(b4))
 ed4 = bytearray(rd('edit-4-n.901447-29.bin' if KB == 'n' else 'edit-4-b-noCRTC.901474-02.bin', 0x800))
 if KB == 'b':

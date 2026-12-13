@@ -7,3 +7,4 @@ attr/*.bin
 rom/boot.bin
 __pycache__/
 disk/*.bin
+wedge/*.bin
