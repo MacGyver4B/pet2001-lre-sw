@@ -167,6 +167,7 @@ k2 = bytearray(rd('kernal-2.901465-03.bin', 0x1000))
 assert k2[0xFFC:0xFFE] == bytes([0xD1, 0xFC])
 k2[0xFFC:0xFFE] = bytes([BOOT & 0xFF, BOOT >> 8])
 kpatch(k2, d0, 0xF446, 0xF44F, 0xF455, 0xF50E)
+dpatch(k2, 0xF000, 0xF33D, jsr(0xF466), jsr(w0['lchk']))   # IEEE LOAD: file not found (wedge/wedge.asm)
 put(0, 0xF000, k2)
 
 # ---- set 1: BASIC 4 ----

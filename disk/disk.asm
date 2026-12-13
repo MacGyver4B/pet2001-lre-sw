@@ -145,7 +145,23 @@ beunit  jsr dunit
 
 ; file name parser of DLIST/DPRINT/DSEQ/DIRECTORY/DRUN/MERGE
 ; (replaces LDA #8:STA FA:RTS; name at (FNADR), length FNLEN; returns A = 8)
-bename  ldy #0                   ; skip leading spaces ("MERGE NAME" = "MERGENAME")
+bename  ldy #0                   ; DIRECTORY puts "$" in front: "$ A*" -> "$A*"
+-       lda (FNADR),y
+        cmp #'$'
+        bne ++
+        iny
+        lda (FNADR),y
+        cmp #' '
+        bne ++
+        lda #'$'                ; move the "$" over the space
+        sta (FNADR),y
+        dey
+        inc FNADR
+        bne +
+        inc FNADR+1
++       dec FNLEN
+        jmp -
+++      ldy #0                  ; skip leading spaces ("MERGE NAME" = "MERGENAME")
 -       lda (FNADR),y
         cmp #' '
         bne +

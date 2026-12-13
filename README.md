@@ -39,7 +39,7 @@ Die Business-Variante baut auf den unveränderten Original-Editoren 901474-01 (B
 - Startzustand wie beim Original-Business-PET: Groß/Kleinschrift.
 
 Attribute, Scrollen, DRIVE und alle übrigen Erweiterungen sind identisch.
-Aktueller Stand: **74251971** (Grafiktastatur), **343E08EE** (Business).
+Aktueller Stand: **6F80F822** (Grafiktastatur), **2F9BE9BD** (Business).
 
 Der Zeichensatz-Generator `rom/build_char3.py` braucht zusätzlich die Repos PET-FunFonts und
 SemiGraphicGen (Pfade über `FUNFONTS`, `SEMIGFX`).
@@ -59,8 +59,11 @@ demselben Standardgerät wie DRIVE, `,u` und `Uu`:
 | `↑name` | laden und starten (Satz 0 `DRUN`, Satz 1 `DLOAD` + `RUN`; bei Ladefehler kein RUN) |
 | `#n` / `#` | Standardgerät setzen (4–30) / anzeigen |
 
-`%` bleibt frei (bei anderen Wedges „absolut laden“). Unter BASIC 2 hängt `↑` bzw. `/` mit
-einem nicht vorhandenen Namen wie ein normales LOAD – STOP drücken.
+`%` bleibt frei (bei anderen Wedges „absolut laden“).
+
+Satz 0 (BASIC 2) außerdem: LOAD/VERIFY von IEEE-Geräten liest nach dem Öffnen den
+Fehlerkanal und meldet `?FILE NOT FOUND ERROR` wie BASIC 4 (der Kernal 2 wartet sonst
+ewig); `DIRECTORY muster` geht jetzt auch mit Leerzeichen hinter DIRECTORY.
 
 ## Danke
 

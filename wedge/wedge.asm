@@ -281,7 +281,7 @@ status  sec
 chkst   clc
         ror TMODE
         jsr setfa
-        jsr TALK
+chkfa   jsr TALK                ; (FA set, TMODE bit 7 clear: lchk)
         lda #$6f
         jsr TKSA
         ldy #0
@@ -314,6 +314,20 @@ stend   jsr UNTLK
         rts
 
 !if SET = 0 {
+; kernal 2 LOAD/VERIFY on IEEE ($F33D JSR $F466): after opening the file read
+; the error channel; not "00" -> close it and ?FILE NOT FOUND ERROR like
+; BASIC 4 (the kernal 2 load loop would wait for data forever)
+lchk    jsr $f466               ; open, send the name
+        lda #0
+        sta STATUS
+        sta TMODE
+        jsr chkfa
+        bne +
+        sta STATUS              ; A = 0: no EOI left from the error channel
+        rts
++       jsr $f6f0               ; close the file
+        jmp $f56e               ; ?FILE NOT FOUND
+
 PFXLEN  = 5
 pfx
 lpfx    !text "LOAD", $22
